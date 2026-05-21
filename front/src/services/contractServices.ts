@@ -2,7 +2,7 @@ import axios from 'axios';
 import ContractType from '@/types/Contract';
 
 const api = axios.create({
-  baseURL: 'http://localhost:4000/api/contract',
+  baseURL: `${process.env.NEXT_PUBLIC_API_URL}/api/contract`,
   headers: { 'Content-Type': 'application/json' }
 });
 
