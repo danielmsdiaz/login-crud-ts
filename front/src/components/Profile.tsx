@@ -1,318 +1,291 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { UserCircleIcon } from '@heroicons/react/24/solid';
-import { GymMemberProfileForm } from '@/types/ProfileForm';
-import { SubmitHandler, useForm } from 'react-hook-form';
-import fetchAddressByCep from '@/services/other/viaCEP';
+import React, { useEffect, useRef, useState } from "react";
+import { UserCircleIcon } from "@heroicons/react/24/solid";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { SubmitHandler, useForm } from "react-hook-form";
+import { z } from "zod";
+import { GymMemberProfileForm } from "@/types/ProfileForm";
+import fetchAddressByCep from "@/services/other/viaCEP";
 
 type ProfileProps = {
-    handleFormSubmit: SubmitHandler<GymMemberProfileForm>;
-    name: string;
-    email: string;
+  handleFormSubmit: SubmitHandler<GymMemberProfileForm>;
+  name: string;
+  email: string;
 };
 
+const profileSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(3, "O nome de usuário deve ter pelo menos 3 caracteres")
+    .max(20, "O nome de usuário deve ter no máximo 20 caracteres")
+    .regex(/^[a-zA-Z0-9._-]+$/, "Use apenas letras, números, ponto, hífen ou underline"),
+  img: z.string().min(1, "Foto de perfil é obrigatória"),
+  name: z.string().trim().min(2, "Nome é obrigatório"),
+  lastName: z.string().trim().min(2, "Sobrenome é obrigatório"),
+  email: z.string().trim().email("Informe um e-mail válido"),
+  zipCode: z.string().regex(/^[0-9]{5}-?[0-9]{3}$/, "CEP inválido"),
+  street: z.string().trim().min(1, "Logradouro é obrigatório"),
+  city: z.string().trim().min(1, "Cidade é obrigatória"),
+  state: z.string().trim().min(2, "Estado é obrigatório"),
+  country: z.string().trim().min(1, "País é obrigatório"),
+});
+
+const fieldClass =
+  "block w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 disabled:bg-slate-50 disabled:text-slate-500";
+const labelClass = "text-sm font-medium text-slate-700";
+const errorClass = "mt-1 text-sm text-red-600";
+
 const GymMemberProfile = ({ handleFormSubmit, name, email }: ProfileProps) => {
-    const { register, handleSubmit, formState: { errors }, setValue, trigger, setError } = useForm<GymMemberProfileForm>();
+  const inputFile = useRef<HTMLInputElement | null>(null);
+  const [avatarURL, setAvatarURL] = useState<string>();
 
-    const inputFile = useRef<HTMLInputElement | null>(null);
-    const [avatarURL, setAvatarURL] = useState<string>();
-    const [street, setStreet] = useState<string>();
-    const [city, setCity] = useState<string>();
-    const [state, setState] = useState<string>();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+    setValue,
+    trigger,
+    setError,
+    clearErrors,
+  } = useForm<GymMemberProfileForm>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      username: "",
+      img: "",
+      name: "",
+      lastName: "",
+      email: "",
+      zipCode: "",
+      street: "",
+      city: "",
+      state: "",
+      country: "Brasil",
+    },
+  });
 
-    useEffect(() => {
-        setValue("name", name);
-        setValue("email", email);
-        setValue("city", city as string);
-        setValue("state", state as string);
-        setValue("street", street as string);
-    }, [name, email, street, city, state, setValue]);
+  useEffect(() => {
+    setValue("name", name || "", { shouldValidate: Boolean(name) });
+    setValue("email", email || "", { shouldValidate: Boolean(email) });
+    setValue("country", "Brasil", { shouldValidate: true });
+  }, [name, email, setValue]);
 
-    const openFileButton = () => {
-        if (inputFile.current && inputFile.current.files) {
-            inputFile.current.click();
-        }
-    };
+  const openFileButton = () => {
+    inputFile.current?.click();
+  };
 
-    const uploadImageDisplay = async () => {
-        if (inputFile.current && inputFile.current.files) {
-            const uploadedFile = inputFile.current.files[0];
-            const cachedURL = URL.createObjectURL(uploadedFile);
-            setAvatarURL(cachedURL);
-            setValue("img", cachedURL);
-            await trigger("img");
-        }
+  const uploadImageDisplay = async () => {
+    const uploadedFile = inputFile.current?.files?.[0];
+
+    if (!uploadedFile) return;
+
+    const cachedURL = URL.createObjectURL(uploadedFile);
+    setAvatarURL(cachedURL);
+    setValue("img", cachedURL, { shouldDirty: true, shouldValidate: true });
+    await trigger("img");
+  };
+
+  const handleCepApi = async (event: React.FocusEvent<HTMLInputElement>) => {
+    const cep = event.target.value.replace(/\D/g, "");
+
+    if (!/^[0-9]{8}$/.test(cep)) {
+      setValue("street", "", { shouldValidate: true });
+      setValue("city", "", { shouldValidate: true });
+      setValue("state", "", { shouldValidate: true });
+      return;
     }
 
-    const handleCepApi = async (event: any) => {
-        const cep = event.target.value;
-        await fetchAddressByCep(cep).then((res) => {
-            if (res.erro) {
-                setError("zipCode", {
-                    type: "manual",
-                    message: "CEP não encontrado",
-                });
-                setStreet("");
-                setCity("");
-                setState("");
-            }
-            else {
-                setStreet(res.logradouro);
-                setCity(res.localidade);
-                setState(res.uf);
-                trigger("zipCode")
-            }
-        })
+    try {
+      const res = await fetchAddressByCep(cep);
+
+      if (res.erro) {
+        setError("zipCode", {
+          type: "manual",
+          message: "CEP não encontrado",
+        });
+        setValue("street", "", { shouldValidate: true });
+        setValue("city", "", { shouldValidate: true });
+        setValue("state", "", { shouldValidate: true });
+        return;
+      }
+
+      clearErrors("zipCode");
+      setValue("street", res.logradouro || "", { shouldValidate: true });
+      setValue("city", res.localidade || "", { shouldValidate: true });
+      setValue("state", res.uf || "", { shouldValidate: true });
+    } catch {
+      setError("zipCode", {
+        type: "manual",
+        message: "Não foi possível buscar o CEP",
+      });
     }
+  };
 
-    return (
-        <>
-            <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-                <form onSubmit={handleSubmit(handleFormSubmit)}>
-                    <div className="space-y-12">
-                        <div className="border-b border-gray-900/10 pb-12">
-                            <h2 className="text-base font-semibold leading-7 text-gray-900">Meu perfil</h2>
-                            <p className="mt-1 text-sm leading-6 text-gray-600">
-                                Essas informações serão exibidas publicamente, portanto, tenha cuidado com o que você compartilha.
-                            </p>
+  const zipCodeRegister = register("zipCode");
 
-                            <div className="mt-10 grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                                <div className="sm:col-span-4">
-                                    <label htmlFor="username" className="block text-sm font-medium leading-6 text-gray-900">
-                                        Nome de usuário
-                                    </label>
-                                    <div className="mt-2">
-                                        <div className="flex rounded-md shadow-sm ring-1 ring-inset ring-gray-300 focus-within:ring-2 focus-within:ring-inset focus-within:ring-indigo-600 sm:max-w-md">
-                                            <input
-                                                id="username"
-                                                {...register('username', { required: 'Nome de usuário é obrigatório' })}
-                                                type="text"
-                                                placeholder="janesmith"
-                                                autoComplete="username"
-                                                className="pl-2 block flex-1 border-0 bg-transparent py-1.5 text-gray-900 placeholder:text-gray-400 focus:ring-0 sm:text-sm sm:leading-6"
-                                            />
-                                        </div>
-                                        {errors.username && (
-                                            <p className="text-sm text-red-600 mt-1">{errors.username.message}</p>
-                                        )}
-                                    </div>
-                                </div>
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-8">
+        <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Perfil do aluno</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Complete seu cadastro</h1>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500">
+          Mantenha seus dados atualizados para contratar personais e acessar seus treinos.
+        </p>
+      </div>
 
-                                <div className="col-span-full">
-                                    <label htmlFor="photo" className="block text-sm font-medium leading-6 text-gray-900">
-                                        Foto de Perfil
-                                    </label>
-                                    <div className="mt-5 flex items-center gap-x-3">
-                                        {avatarURL ? (
-                                            <img
-                                                src={avatarURL}
-                                                alt="Avatar"
-                                                className="h-15 w-20 rounded-full" />) :
-                                            (
-                                                <UserCircleIcon aria-hidden="true" className="h-12 w-12 text-gray-300" />
-                                            )}
-                                        <input {...register("img", { required: "Foto de perfil é obrigatória" })} onChange={uploadImageDisplay} accept='.png, .jpg, .jpeg' className="hidden" type='file' id='file' ref={inputFile} />
-                                        <button
-                                            type="button"
-                                            className="rounded-md bg-white px-2.5 py-1.5 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50"
-                                            onClick={openFileButton}
-                                        >
-                                            Mudar
-                                        </button>
-                                    </div>
-                                    {errors.img && (
-                                        <span className="text-red-500 text-sm">{errors.img.message}</span>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="border-b border-gray-900/10 pb-12">
-                            <h2 className="text-base font-semibold leading-7 text-gray-900">Informações Pessoais</h2>
-                            <p className="mt-1 text-sm leading-6 text-gray-600">
-                                Use um endereço permanente onde você possa receber correspondências.
-                            </p>
-
-                            <div className="mt-10 grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                                <div className="sm:col-span-3">
-                                    <label htmlFor="first-name" className="block text-sm font-medium leading-6 text-gray-900">
-                                        Nome
-                                    </label>
-                                    <div className="mt-2">
-                                        <input
-                                            id="first-name"
-                                            {...register('name', { required: 'Nome é obrigatório' })}
-                                            type="text"
-                                            autoComplete="given-name"
-                                            className="pl-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                                        />
-                                        {errors.name && (
-                                            <p className="text-sm text-red-600 mt-1">{errors.name.message}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="sm:col-span-3">
-                                    <label htmlFor="last-name" className="block text-sm font-medium leading-6 text-gray-900">
-                                        Sobrenome
-                                    </label>
-                                    <div className="mt-2">
-                                        <input
-                                            id="last-name"
-                                            {...register('lastName', { required: 'Sobrenome é obrigatório' })}
-                                            type="text"
-                                            autoComplete="family-name"
-                                            className="pl-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                                        />
-                                        {errors.lastName && (
-                                            <p className="text-sm text-red-600 mt-1">{errors.lastName.message}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="sm:col-span-3">
-                                    <label htmlFor="email" className="block text-sm font-medium leading-6 text-gray-900">
-                                        Email
-                                    </label>
-                                    <div className="mt-2">
-                                        <input
-                                            id="email"
-                                            {...register('email', {
-                                                required: 'Email é obrigatório',
-                                                pattern: {
-                                                    value: /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/,
-                                                    message: 'Endereço de email inválido'
-                                                }
-                                            })}
-                                            type="email"
-                                            autoComplete="email"
-                                            className="pl-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                                        />
-                                        {errors.email && (
-                                            <p className="text-sm text-red-600 mt-1">{errors.email.message}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="sm:col-span-4">
-                                    <label htmlFor="cep" className="block text-sm font-medium leading-6 text-gray-900">
-                                        CEP
-                                    </label>
-                                    <input
-                                        id="cep"
-                                        type="text"
-                                        autoComplete="postal-code"
-                                        {...register("zipCode", {
-                                            required: "CEP é obrigatório",
-                                            pattern: {
-                                                value: /^[0-9]{5}-?[0-9]{3}$/,
-                                                message: "CEP inválido"
-                                            }
-                                        })}
-                                        onBlur={(e) => { handleCepApi(e) }}
-                                        onKeyPress={(e) => !/[0-9]/.test(e.key) && e.preventDefault()}
-                                        maxLength={8}
-                                        className="pl-2 block rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                                    />
-                                    {errors.zipCode && (
-                                        <span className="text-red-500 text-sm">{errors.zipCode.message}</span>
-                                    )}
-                                </div>
-
-                                <div className="col-span-full">
-                                    <label htmlFor="street-address" className="block text-sm font-medium leading-6 text-gray-900">
-                                        Logradouro
-                                    </label>
-                                    <div className="mt-2">
-                                        <input
-                                            id="street-address"
-                                            {...register('street', { required: 'Logradouro é obrigatório' })}
-                                            type="text"
-                                            autoComplete="street-address"
-                                            readOnly={true}
-                                            className="pl-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                                        />
-                                        {errors.street && (
-                                            <p className="text-sm text-red-600 mt-1">{errors.street.message}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="sm:col-span-2 sm:col-start-1">
-                                    <label htmlFor="city" className="block text-sm font-medium leading-6 text-gray-900">
-                                        Cidade
-                                    </label>
-                                    <div className="mt-2">
-                                        <input
-                                            id="city"
-                                            {...register('city', { required: 'Cidade é obrigatória' })}
-                                            type="text"
-                                            autoComplete="address-level2"
-                                            readOnly={true}
-                                            className="pl-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                                        />
-                                        {errors.city && (
-                                            <p className="text-sm text-red-600 mt-1">{errors.city.message}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="sm:col-span-2">
-                                    <label htmlFor="state" className="block text-sm font-medium leading-6 text-gray-900">
-                                        Estado
-                                    </label>
-                                    <div className="mt-2">
-                                        <input
-                                            id="state"
-                                            {...register('state', { required: 'Estado é obrigatório' })}
-                                            type="text"
-                                            autoComplete="address-level1"
-                                            readOnly={true}
-                                            className="pl-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                                        />
-                                        {errors.state && (
-                                            <p className="text-sm text-red-600 mt-1">{errors.state.message}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="sm:col-span-2">
-                                    <label htmlFor="country" className="block text-sm font-medium leading-6 text-gray-900">
-                                        País
-                                    </label>
-                                    <div className="mt-2">
-                                        <input
-                                            id="country"
-                                            {...register('country', { required: 'País é obrigatório' })}
-                                            type="text"
-                                            autoComplete="country"
-                                            value={"Brasil"}
-                                            readOnly={true}
-                                            className="pl-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                                        />
-                                        {errors.country && (
-                                            <p className="text-sm text-red-600 mt-1">{errors.country.message}</p>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="mt-6 flex items-center justify-end gap-x-6">
-                            <button type="button" className="text-sm font-semibold leading-6 text-gray-900">
-                                Cancelar
-                            </button>
-                            <button
-                                type="submit"
-                                className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                            >
-                                Salvar
-                            </button>
-                        </div>
-                    </div>
-                </form>
+      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-950">Identidade</h2>
+              <p className="mt-1 text-sm text-slate-500">Foto e nome público do seu perfil.</p>
             </div>
-        </>
-    );
+
+            <div className="flex items-center gap-4">
+              <div className="h-20 w-20 overflow-hidden rounded-full bg-slate-100 ring-4 ring-slate-50">
+                {avatarURL ? (
+                  <img src={avatarURL} alt="Avatar" className="h-full w-full object-cover" />
+                ) : (
+                  <UserCircleIcon aria-hidden="true" className="h-full w-full text-slate-300" />
+                )}
+              </div>
+              <input
+                onChange={uploadImageDisplay}
+                accept=".png, .jpg, .jpeg"
+                className="hidden"
+                type="file"
+                id="file"
+                ref={inputFile}
+              />
+              <button
+                type="button"
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+                onClick={openFileButton}
+              >
+                Alterar foto
+              </button>
+            </div>
+          </div>
+          {errors.img && <p className={`${errorClass} sm:text-right`}>{errors.img.message}</p>}
+
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label htmlFor="username" className={labelClass}>
+                Nome de usuário
+              </label>
+              <input id="username" type="text" placeholder="janesmith" autoComplete="username" className={fieldClass} {...register("username")} />
+              {errors.username && <p className={errorClass}>{errors.username.message}</p>}
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-slate-950">Informações pessoais</h2>
+          <p className="mt-1 text-sm text-slate-500">Dados básicos para identificação da conta.</p>
+
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label htmlFor="first-name" className={labelClass}>
+                Nome
+              </label>
+              <input id="first-name" type="text" autoComplete="given-name" className={fieldClass} {...register("name")} />
+              {errors.name && <p className={errorClass}>{errors.name.message}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="last-name" className={labelClass}>
+                Sobrenome
+              </label>
+              <input id="last-name" type="text" autoComplete="family-name" className={fieldClass} {...register("lastName")} />
+              {errors.lastName && <p className={errorClass}>{errors.lastName.message}</p>}
+            </div>
+
+            <div className="space-y-2 sm:col-span-2">
+              <label htmlFor="email" className={labelClass}>
+                E-mail
+              </label>
+              <input id="email" type="email" autoComplete="email" className={fieldClass} {...register("email")} />
+              {errors.email && <p className={errorClass}>{errors.email.message}</p>}
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-slate-950">Endereço</h2>
+          <p className="mt-1 text-sm text-slate-500">O CEP preenche automaticamente cidade, estado e logradouro.</p>
+
+          <div className="mt-6 grid gap-5 sm:grid-cols-6">
+            <div className="space-y-2 sm:col-span-2">
+              <label htmlFor="cep" className={labelClass}>
+                CEP
+              </label>
+              <input
+                id="cep"
+                type="text"
+                autoComplete="postal-code"
+                maxLength={8}
+                className={fieldClass}
+                {...zipCodeRegister}
+                onBlur={(event) => {
+                  zipCodeRegister.onBlur(event);
+                  handleCepApi(event);
+                }}
+                onKeyPress={(e) => !/[0-9]/.test(e.key) && e.preventDefault()}
+              />
+              {errors.zipCode && <p className={errorClass}>{errors.zipCode.message}</p>}
+            </div>
+
+            <div className="space-y-2 sm:col-span-4">
+              <label htmlFor="street-address" className={labelClass}>
+                Logradouro
+              </label>
+              <input id="street-address" type="text" autoComplete="street-address" readOnly className={fieldClass} {...register("street")} />
+              {errors.street && <p className={errorClass}>{errors.street.message}</p>}
+            </div>
+
+            <div className="space-y-2 sm:col-span-2">
+              <label htmlFor="city" className={labelClass}>
+                Cidade
+              </label>
+              <input id="city" type="text" autoComplete="address-level2" readOnly className={fieldClass} {...register("city")} />
+              {errors.city && <p className={errorClass}>{errors.city.message}</p>}
+            </div>
+
+            <div className="space-y-2 sm:col-span-2">
+              <label htmlFor="state" className={labelClass}>
+                Estado
+              </label>
+              <input id="state" type="text" autoComplete="address-level1" readOnly className={fieldClass} {...register("state")} />
+              {errors.state && <p className={errorClass}>{errors.state.message}</p>}
+            </div>
+
+            <div className="space-y-2 sm:col-span-2">
+              <label htmlFor="country" className={labelClass}>
+                País
+              </label>
+              <input id="country" type="text" autoComplete="country" readOnly className={fieldClass} {...register("country")} />
+              {errors.country && <p className={errorClass}>{errors.country.message}</p>}
+            </div>
+          </div>
+        </section>
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            className="rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+          >
+            {isSubmitting ? "Salvando..." : "Salvar perfil"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
 };
 
 export default GymMemberProfile;

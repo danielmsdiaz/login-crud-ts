@@ -10,7 +10,6 @@ export const personalNavigation = [
 ];
 
 export const userNavigation = [
-    { name: 'Your Profile', href: 'profile' },
-    { name: 'Settings', href: '#' },
-    { name: 'Sign out', href: '/' },
+    { name: 'Perfil', href: '/profile' },
+    { name: 'Sair', href: '/' },
 ];

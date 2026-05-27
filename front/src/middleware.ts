@@ -1,6 +1,9 @@
-import { NextRequest } from "next/server";
-import { updateSession } from "./libs";
+import { NextResponse } from "next/server";
 
-export const middleware = async (request: NextRequest) => {
-  return await updateSession(request);
-}
+export const middleware = () => {
+  return NextResponse.next();
+};
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};

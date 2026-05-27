@@ -1,139 +1,126 @@
 "use client"
 
-import React, { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation';
-// import Form from '@/components/Form'
-import Title from '@/components/Title'
-import Input from '@/components/Input'
-import Label from '@/components/Label'
-import Button from '@/components/Button'
-import Info from '@/components/Info'
-import { SubmitHandler, useForm } from 'react-hook-form'
-import SignInForm from '@/types/SignInForm'
-import apiService from '@/services/userServices'
-import { login} from '@/libs'
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { zodResolver } from "@hookform/resolvers/zod";
+import toast from "react-hot-toast";
+import { SubmitHandler, useForm } from "react-hook-form";
+import { z } from "zod";
+import Button from "@/components/Button";
+import Input from "@/components/Input";
+import apiService from "@/services/userServices";
+import { login } from "@/libs";
+
+const loginSchema = z.object({
+  email: z.string().trim().email("Informe um e-mail válido"),
+  password: z.string().min(8, "A senha deve ter pelo menos 8 caracteres"),
+});
+
+type LoginForm = z.infer<typeof loginSchema>;
 
 const Login = () => {
-    const { handleSubmit, control, formState: { errors } } = useForm<SignInForm>();
-    const [showAlert, setShowAlert] = useState(false);
-    const router = useRouter();
+  const router = useRouter();
+  const {
+    handleSubmit,
+    control,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+    },
+  });
 
-    const handleFormSubmit: SubmitHandler<SignInForm> = async (data) => {
-        const res = await apiService.postData("auth/login", { email: data.email, password: data.password });
-        
-        if(typeof res === "string"){
-            setShowAlert(true);
-            return;
-        }
+  const handleFormSubmit: SubmitHandler<LoginForm> = async (data) => {
+    try {
+      const res = await apiService.postData("auth/login", data);
 
-        console.log(res);
-    
-        login(res.token);
-        res.type == 0 ? router.push("/aluno/dashboard") : router.push("/personal/dashboard") 
+      if (typeof res === "string") {
+        toast.error(res || "E-mail ou senha inválidos");
+        return;
+      }
+
+      login(res.token);
+      toast.success("Login realizado com sucesso");
+      router.push(res.type === 0 ? "/aluno/dashboard" : "/personal/dashboard");
+    } catch {
+      toast.error("Não foi possível entrar. Verifique suas credenciais.");
     }
+  };
 
-    useEffect(() => {
-        if (showAlert) {
-            const timer = setTimeout(() => {
-                setShowAlert(false);
-            }, 2000); // 2 seconds
-
-            // Cleanup timeout if component unmounts
-            return () => clearTimeout(timer);
-        }
-    }, [showAlert]);
-
-    return (
-        <section className="dark:bg-gray-900 flex h-screen relative">
-            {showAlert && (
-                <div className="absolute top-4 left-1/2 transform -translate-x-1/2 w-50 max-w-md">
-                    <div className="flex items-center p-4 mb-4 text-sm text-red-800 rounded-lg bg-red-50 dark:bg-gray-800 dark:text-red-400" role="alert">
-                        <svg className="flex-shrink-0 inline w-4 h-4 me-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
-                            <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z" />
-                        </svg>
-                        <span className="sr-only">Erro</span>
-                        <div>
-                            <span className="font-medium">Senha incorreta!</span> 
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            <div className='flex items-center justify-center w-1/2 bg-white'>
-                <div className='w-full bg-white rounded-lg shadow dark:border md:mt-0 sm:max-w-md xl:p-0 dark:bg-gray-800 dark:border-gray-700'>
-                    <div className="p-6 space-y-4 md:space-y-6 sm:p-8">
-                        <Title>Login</Title>
-                        <form className="md:space-y-6" onSubmit={handleSubmit(handleFormSubmit)} action="">
-                            <div className='space-y-4 md:space-y-2'>
-                                <Label>Email:</Label>
-                                <Input defaultValue="" placeHolder="name@company.com" control={control} name="email" rules={{ required: "Email inválido" }} />
-                                {errors.email && <span className='text-red-500 text-sm'>{errors.email.message}</span>}
-                            </div>
-                            <div className='space-y-4 md:space-y-2'>
-                                <Label>Senha:</Label>
-                                <Input defaultValue="" placeHolder="••••••••" control={control} name="password" rules={{ required: "Senha inválida", minLength: 8 }} />
-                                {errors.password && errors.password.type === "required" && (
-                                    <span className='text-red-500 text-sm' role="alert">{errors.password.message}</span>
-                                )}
-                                {errors.password && errors.password.type === "minLength" && (
-                                    <span className='text-red-500 text-sm' role="alert">Tamanho inválido</span>
-                                )}
-                            </div>
-                            <Button>Entrar</Button>
-                            <p className="text-sm font-light text-gray-500 dark:text-gray-400">
-                                Não possui conta? <a href="register" className="font-medium text-indigo-600 hover:underline dark:text-indigo-600">Inscreva-se</a>
-                            </p>
-                            <div className="my-4 flex items-center before:mt-0.5 before:flex-1 before:border-t before:border-neutral-300 after:mt-0.5 after:flex-1 after:border-t after:border-neutral-300 dark:before:border-neutral-500 dark:after:border-neutral-500">
-                                <p className="mx-4 mb-0 text-center font-semibold dark:text-neutral-200">OU</p>
-                            </div>
-
-                            <div className="flex flex-col items-center">
-                                <button
-                                    className="w-full max-w-xs font-bold shadow-sm rounded-lg py-3 bg-indigo-100 text-gray-800 flex items-center justify-center transition-all duration-300 ease-in-out focus:outline-none hover:shadow focus:shadow-sm focus:shadow-outline">
-                                    <div className="bg-white p-2 rounded-full">
-                                        <svg className="w-4" viewBox="0 0 533.5 544.3">
-                                            <path
-                                                d="M533.5 278.4c0-18.5-1.5-37.1-4.7-55.3H272.1v104.8h147c-6.1 33.8-25.7 63.7-54.4 82.7v68h87.7c51.5-47.4 81.1-117.4 81.1-200.2z"
-                                                fill="#4285f4" />
-                                            <path
-                                                d="M272.1 544.3c73.4 0 135.3-24.1 180.4-65.7l-87.7-68c-24.4 16.6-55.9 26-92.6 26-71 0-131.2-47.9-152.8-112.3H28.9v70.1c46.2 91.9 140.3 149.9 243.2 149.9z"
-                                                fill="#34a853" />
-                                            <path
-                                                d="M119.3 324.3c-11.4-33.8-11.4-70.4 0-104.2V150H28.9c-38.6 76.9-38.6 167.5 0 244.4l90.4-70.1z"
-                                                fill="#fbbc04" />
-                                            <path
-                                                d="M272.1 107.7c38.8-.6 76.3 14 104.4 40.8l77.7-77.7C405 24.6 339.7-.8 272.1 0 169.2 0 75.1 58 28.9 150l90.4 70.1c21.5-64.5 81.8-112.4 152.8-112.4z"
-                                                fill="#ea4335" />
-                                        </svg>
-                                    </div>
-                                    <span className="ml-4">
-                                        Continue com o Google
-                                    </span>
-                                </button>
-                                <button
-                                    className="w-full max-w-xs font-bold shadow-sm rounded-lg py-3 bg-indigo-100 text-gray-800 flex items-center justify-center transition-all duration-300 ease-in-out focus:outline-none hover:shadow focus:shadow-sm focus:shadow-outline mt-5">
-                                    <div className="bg-white p-1 rounded-full">
-                                        <svg className="w-6" viewBox="0 0 32 32">
-                                            <path fillRule="evenodd"
-                                                d="M16 4C9.371 4 4 9.371 4 16c0 5.3 3.438 9.8 8.207 11.387.602.11.82-.258.82-.578 0-.286-.011-1.04-.015-2.04-3.34.723-4.043-1.609-4.043-1.609-.547-1.387-1.332-1.758-1.332-1.758-1.09-.742.082-.726.082-.726 1.203.086 1.836 1.234 1.836 1.234 1.07 1.836 2.808 1.305 3.492 1 .11-.777.422-1.305.762-1.605-2.664-.301-5.465-1.332-5.465-5.93 0-1.313.469-2.383 1.234-3.223-.121-.3-.535-1.523.117-3.175 0 0 1.008-.32 3.301 1.23A11.487 11.487 0 0116 9.805c1.02.004 2.047.136 3.004.402 2.293-1.55 3.297-1.23 3.297-1.23.656 1.652.246 2.875.12 3.175.77.84 1.231 1.91 1.231 3.223 0 4.61-2.804 5.621-5.476 5.922.43.367.812 1.101.812 2.219 0 1.605-.011 2.898-.011 3.293 0 .32.214.695.824.578C24.566 25.797 28 21.3 28 16c0-6.629-5.371-12-12-12z" />
-                                        </svg>
-                                    </div>
-                                    <span className="ml-4">
-                                        Continue com o GitHub
-                                    </span>
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+  return (
+    <main className="min-h-screen bg-slate-50 text-slate-950">
+      <section className="grid min-h-screen lg:grid-cols-[1fr_0.95fr]">
+        <div className="flex items-center justify-center px-6 py-10 sm:px-10">
+          <div className="w-full max-w-md">
+            <div className="mb-8">
+              <span className="mb-4 inline-flex rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-indigo-700">
+                Fitness App
+              </span>
+              <h1 className="text-3xl font-bold tracking-tight text-slate-950">
+                Entre na sua conta
+              </h1>
+              <p className="mt-3 text-sm leading-6 text-slate-500">
+                Acesse seus treinos, contratos e informações do perfil com e-mail e senha.
+              </p>
             </div>
-            <div className='w-1/2 bg-indigo-700 flex items-center justify-center'>
-                <div className='flex items-center justify-center w-1/2'>
-                    <Info></Info>
-                </div>
-            </div>
-        </section>
-    )
-}
 
-export default Login
+            <form className="space-y-5" onSubmit={handleSubmit(handleFormSubmit)}>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-700" htmlFor="email">
+                  E-mail
+                </label>
+                <Input control={control} name="email" placeHolder="voce@email.com" type="email" />
+                {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-700" htmlFor="password">
+                  Senha
+                </label>
+                <Input control={control} name="password" placeHolder="Digite sua senha" type="password" />
+                {errors.password && <p className="text-sm text-red-600">{errors.password.message}</p>}
+              </div>
+
+              <Button disabled={isSubmitting}>
+                {isSubmitting ? "Entrando..." : "Entrar"}
+              </Button>
+
+              <p className="text-center text-sm text-slate-500">
+                Ainda nao tem conta?{" "}
+                <Link href="/register" className="font-semibold text-indigo-600 transition hover:text-indigo-700">
+                  Criar conta
+                </Link>
+              </p>
+            </form>
+          </div>
+        </div>
+
+        <aside className="hidden bg-indigo-700 px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide text-indigo-100">
+              Painel conectado
+            </p>
+            <h2 className="mt-5 max-w-lg text-4xl font-bold leading-tight">
+              Organize alunos, treinos e contratos em uma rotina simples.
+            </h2>
+          </div>
+
+          <div className="grid gap-4">
+            <div className="rounded-lg border border-white/15 bg-white/10 p-5 backdrop-blur">
+              <p className="text-sm text-indigo-100">Acesso rapido</p>
+              <p className="mt-2 text-2xl font-bold">Dashboard por perfil</p>
+            </div>
+            <div className="rounded-lg border border-white/15 bg-white/10 p-5 backdrop-blur">
+              <p className="text-sm text-indigo-100">Credenciais</p>
+              <p className="mt-2 text-2xl font-bold">Login seguro com JWT</p>
+            </div>
+          </div>
+        </aside>
+      </section>
+    </main>
+  );
+};
+
+export default Login;

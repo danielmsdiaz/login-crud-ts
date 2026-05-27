@@ -18,7 +18,7 @@ const CalendarComponent = () => {
   }, []);
 
   return (
-    <div className={`flex gap-x-4 ${visibleMonths == 1 ? "mx-auto" : ""}`}>
+    <div className={`rounded-lg border border-slate-200 bg-white p-4 shadow-sm ${visibleMonths == 1 ? "mx-auto" : ""}`}>
       <Calendar aria-label="Date (Visible Month)" visibleMonths={visibleMonths} />
     </div>
   );

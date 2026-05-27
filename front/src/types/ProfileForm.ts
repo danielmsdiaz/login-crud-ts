@@ -1,6 +1,6 @@
 export type GymMemberProfileForm = {
     username: string,
-    img?: string,
+    img: string,
     name: string,
     lastName: string,
     email: string,

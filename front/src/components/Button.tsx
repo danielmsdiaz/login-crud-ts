@@ -2,11 +2,18 @@ import React from 'react'
 
 type ButtonProps = {
   children: string
+  disabled?: boolean
 }
 
 const Button = (props: ButtonProps) => {
   return (
-    <button type="submit" className="w-full text-white bg-indigo-600 hover:bg-indigo-700 focus:ring-4 focus:outline-none focus:ring-indigo-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-indigo-600 dark:hover:bg-indigo-700 dark:focus:ring-indigo-800">{props.children}</button>
+    <button
+      type="submit"
+      disabled={props.disabled}
+      className="w-full rounded-lg bg-indigo-600 px-5 py-3 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+    >
+      {props.children}
+    </button>
   )
 }
 

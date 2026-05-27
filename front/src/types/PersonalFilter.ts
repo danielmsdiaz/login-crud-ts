@@ -13,9 +13,9 @@ export const filters = [
         id: 'rating',
         name: 'Avaliação',
         options: [
-            { value: '4', label: '4 Stars & Up', checked: false },
-            { value: '4.5', label: '4.5 Stars & Up', checked: false },
-            { value: '5', label: '5 Stars', checked: false },
+            { value: '4', label: '4 estrelas ou mais', checked: false },
+            { value: '4.5', label: '4,5 estrelas ou mais', checked: false },
+            { value: '5', label: '5 estrelas', checked: false },
         ],
     },
     {

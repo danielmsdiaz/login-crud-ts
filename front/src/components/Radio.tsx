@@ -1,31 +1,36 @@
 // components/Radio.tsx
 import React from 'react';
-import { useController, UseControllerProps } from 'react-hook-form';
-import SignInForm from '@/types/SignInForm';
+import { FieldValues, useController, UseControllerProps } from 'react-hook-form';
 
-interface RadioProps extends UseControllerProps<SignInForm> {
+interface RadioProps<T extends FieldValues> extends UseControllerProps<T> {
   options: { value: string, label: string }[];
 }
 
-const Radio = ({ options, ...props }: RadioProps) => {
+const Radio = <T extends FieldValues>({ options, ...props }: RadioProps<T>) => {
   const { field } = useController(props);
 
   return (
-    <div className="flex flex-col space-y-2">
+    <div className="grid grid-cols-2 gap-3">
       {options.map((option) => (
-        <div key={option.value} className="flex items-center">
+        <label
+          key={option.value}
+          htmlFor={option.value}
+          className={`flex cursor-pointer items-center justify-center rounded-lg border px-4 py-3 text-sm font-medium transition ${
+            field.value === option.value
+              ? "border-indigo-600 bg-indigo-50 text-indigo-700 ring-4 ring-indigo-100"
+              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+          }`}
+        >
           <input
             type="radio"
             id={option.value}
             value={option.value}
             checked={field.value === option.value}
             onChange={() => field.onChange(option.value)}
-            className="mr-2 accent-indigo-600" // Adiciona uma margem à direita e cor personalizada
+            className="sr-only"
           />
-          <label htmlFor={option.value} className="text-gray-700 text-sm">
-            {option.label}
-          </label>
-        </div>
+          {option.label}
+        </label>
       ))}
     </div>
   );

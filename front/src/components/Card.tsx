@@ -1,23 +1,36 @@
-import React from 'react'
-import { CheckCircleIcon, XCircleIcon } from '@heroicons/react/20/solid'
+import React from "react";
+import { CheckCircleIcon, XCircleIcon } from "@heroicons/react/20/solid";
 
-type cardProps = {
-    title: string;
-    subtitle: string;
-    description: string;
-    className: string;
-    status: string;
-}
-
-const Card = ({ title, subtitle, description, className, status }: cardProps) => {
-    return (
-        <div className={`max-w-sm p-6 bg-white border border-gray-200 rounded-lg shadow-sm dark:bg-gray-800 dark:border-gray-700 ${className} `}>
-            {status == "finished" ? <CheckCircleIcon className='mb-3 text-indigo-700' height={30} /> : <XCircleIcon className='mb-3 text-indigo-700' height={30} /> }
-            <h5 className="mb-2 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white max-w-0">{title}</h5>
-            <p className="mb-3 font-normal text-gray-500 dark:text-gray-400">{description}</p>
-            <p className="mb-1 text-lg font-medium text-gray-700 dark:text-gray-300">{subtitle}</p>
-        </div>
-    );
+type CardProps = {
+  title: string;
+  subtitle: string;
+  description: string;
+  className?: string;
+  status: string;
 };
 
-export default Card
+const Card = ({ title, subtitle, description, className = "", status }: CardProps) => {
+  const isFinished = status === "finished";
+  const Icon = isFinished ? CheckCircleIcon : XCircleIcon;
+
+  return (
+    <div className={`rounded-lg border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-slate-500">{title}</p>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-950">{subtitle}</p>
+        </div>
+        <span
+          className={`rounded-lg p-2 ${
+            isFinished ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
+          }`}
+        >
+          <Icon className="h-6 w-6" aria-hidden="true" />
+        </span>
+      </div>
+      <p className="mt-4 text-sm leading-6 text-slate-500">{description}</p>
+    </div>
+  );
+};
+
+export default Card;

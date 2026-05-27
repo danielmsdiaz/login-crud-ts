@@ -10,6 +10,7 @@ import PersonalProfile from '@/components/PersonalProfile';
 import { PersonalProfileForm, GymMemberProfileForm } from '@/types/ProfileForm';
 import { SubmitHandler } from 'react-hook-form';
 import apiService from '@/services/userServices';
+import toast from 'react-hot-toast';
 
 export default function Profile() {
 
@@ -21,9 +22,19 @@ export default function Profile() {
     const router = useRouter();
 
     const handleFormSubmit: SubmitHandler<PersonalProfileForm | GymMemberProfileForm> = async (data) => {
-        const res = apiService.updateProfile("users", id as number, type as number, data);
-        alert("Perfil atualizado com sucesso!")
-        router.push("/dashboard");
+        if ((!id && id !== 0) || type === undefined) {
+            toast.error("Não foi possível identificar o usuário.");
+            return;
+        }
+
+        try {
+            await apiService.updateProfile("users", id, type, data);
+            toast.success("Perfil atualizado com sucesso.");
+            router.push(type === 0 ? "/aluno/dashboard" : "/personal/dashboard");
+        } catch (error) {
+            console.error("Erro ao atualizar perfil:", error);
+            toast.error("Não foi possível atualizar o perfil.");
+        }
     };
 
     useEffect(() => {

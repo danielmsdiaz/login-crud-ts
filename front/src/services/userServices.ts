@@ -1,6 +1,13 @@
 import axios from 'axios';
 import { PersonalProfileForm, GymMemberProfileForm } from '@/types/ProfileForm';
 
+type AuthPayload = {
+  name?: string;
+  email: string;
+  password: string;
+  userType?: number;
+}
+
 const api = axios.create({
   baseURL: `${process.env.NEXT_PUBLIC_API_URL}/api`, 
   headers: { 'Content-Type': 'application/json' }
@@ -17,7 +24,7 @@ const apiService = {
       }
     },
 
-    postData: async (endpoint: string, data: {name?: string, email: string, password: string}) => {
+    postData: async (endpoint: string, data: AuthPayload) => {
       try {
         const response = await api.post(endpoint, data);
         return response.data;

@@ -1,59 +1,69 @@
-import React from 'react'
-import PreviewRating from '@/components/PreviewRating'
+import React from "react";
+import PreviewRating from "@/components/PreviewRating";
+import { UserCircleIcon } from "@heroicons/react/24/solid";
 
 type PersonalCardProps = {
-    contract: any
-}
+  contract: any;
+};
 
 const PersonalCard = ({ contract }: PersonalCardProps) => {
-    const personal = contract?.personal || {}
+  const personal = contract?.personal;
+  const hasPersonal = Boolean(personal?.name);
+  const contractDate = contract?.updatedAt
+    ? new Date(contract.updatedAt).toLocaleDateString("pt-BR")
+    : "";
 
-    return (
-        <div className="max-w-sm xl:min-w-[384px]">
-            <div className="rounded-lg border bg-white px-4 pt-8 pb-7 shadow-lg">
-                <div className="relative mx-auto w-36 rounded-full">
-                    <span className="absolute right-0 m-3 h-3 w-3 rounded-full bg-indigo-500 ring-2 ring-indigo-300 ring-offset-2"></span>
-                    <img
-                        className="mx-auto h-auto w-full rounded-full"
-                        src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2.25&w=256&h=256&q=80"
-                        alt="Personal Avatar"
-                    />
-                </div>
-                <h1 className="my-1 text-center text-xl font-bold leading-8 text-gray-900">
-                    {personal?.name ? `${personal.name} ${personal.lastName || ''}` : ''}
-                </h1>
-                <h3 className="font-lg text-semibold text-center leading-6 text-gray-600">
-                    {personal?.cargo || 'Você não possui personal'}
-                </h3>
-                <p className="text-center text-sm leading-6 text-gray-500 hover:text-gray-600">
-                    {personal?.bio || ''}
-                </p>
-                <ul className="mt-3 divide-y rounded bg-gray-100 py-2 px-3 text-gray-600 shadow-sm hover:text-gray-700 hover:shadow">
-                    <li className="flex items-center py-3 text-sm">
-                        <span>Status</span>
-                        {contract?.personal?.name && (
-                            <span className="ml-auto">
-                                <span className="rounded-full bg-indigo-200 py-1 px-2 text-xs font-medium text-indigo-700">
-                                    Online
-                                </span>
-                            </span>
-                        )}
-                    </li>
-                    <li className="flex items-center py-3 text-sm">
-                        <span>Contratado desde:</span>
-                        <span className="ml-auto">
-                            {contract?.updatedAt ? new Date(contract.updatedAt).toLocaleString() : ''}
-                        </span>
-                    </li>
-                </ul>
-                {contract?.personal?.name && (
-                    <div className="flex items-center justify-center mt-5">
-                        <PreviewRating />
-                    </div>
-                )}
-            </div>
+  return (
+    <section className="w-full rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex items-start gap-4">
+        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-4 ring-slate-50">
+          {hasPersonal ? (
+            <img
+              className="h-full w-full object-cover"
+              src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2.25&w=256&h=256&q=80"
+              alt="Personal"
+            />
+          ) : (
+            <UserCircleIcon className="h-full w-full text-slate-300" aria-hidden="true" />
+          )}
+          {hasPersonal && <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-500" />}
         </div>
-    )
-}
 
-export default PersonalCard
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-slate-500">Personal atual</p>
+          <h2 className="mt-1 truncate text-xl font-bold text-slate-950">
+            {hasPersonal ? `${personal.name} ${personal.lastName || ""}` : "Nenhum personal contratado"}
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            {hasPersonal ? personal.cargo || "Personal trainer" : "Escolha um profissional para iniciar seu acompanhamento."}
+          </p>
+        </div>
+      </div>
+
+      {hasPersonal && (
+        <>
+          {personal.bio && <p className="mt-5 text-sm leading-6 text-slate-600">{personal.bio}</p>}
+
+          <dl className="mt-6 grid gap-3 rounded-lg bg-slate-50 p-4 text-sm">
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">Status</dt>
+              <dd className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                Ativo
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">Contratado desde</dt>
+              <dd className="font-medium text-slate-700">{contractDate}</dd>
+            </div>
+          </dl>
+
+          <div className="mt-6 flex justify-center">
+            <PreviewRating />
+          </div>
+        </>
+      )}
+    </section>
+  );
+};
+
+export default PersonalCard;
