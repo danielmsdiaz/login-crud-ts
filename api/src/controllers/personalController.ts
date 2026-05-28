@@ -73,7 +73,7 @@ export const getAllAlunos = async (req: Request, res: Response) => {
         const contratos = await contractFunctions.contrato.findMany({
             where: {
                 personalId: idPersonal,
-                status: true
+                status: "accepted"
             }
         })
 
