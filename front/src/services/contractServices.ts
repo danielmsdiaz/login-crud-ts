@@ -49,9 +49,9 @@ const apiService = {
     }
   },
 
-  getActiveContracts: async (endpoint: string, type: number, userId: number) => {
+  getActiveContracts: async (endpoint: string, type: number, userId: number, status: ContractType['status'] = 'accepted') => {
     try {
-      const response = await api.get(`${endpoint}/${type}/${userId}/1`);
+      const response = await api.get(`${endpoint}/${type}/${userId}/${status}`);
       return response.data;
     } catch (error) {
       console.error('Erro ao fazer requisição GET:', error);

@@ -1,109 +1,103 @@
 "use client"
 
-import Header from '@/components/Header'
-import HeroSection from '@/components/HeroSection'
-import { useState, useEffect } from 'react';
-import apiService from '@/services/personalServices';
-import { getUserId } from '@/helpers/jwtUtils';
-import WorkoutType from '@/types/Workout';
-import WorkoutModal from '@/components/WorkoutModal';
-import Loader from '@/components/Loader';
-import Overview from '@/components/WorkoutOverview';
-import { UserIcon, MagnifyingGlassIcon, ArrowPathIcon } from '@heroicons/react/20/solid'
+import Header from "@/components/Header";
+import HeroSection from "@/components/HeroSection";
+import { useState, useEffect, useMemo } from "react";
+import apiService from "@/services/personalServices";
+import { getUserId } from "@/helpers/jwtUtils";
+import WorkoutType from "@/types/Workout";
+import WorkoutModal from "@/components/WorkoutModal";
+import Loader from "@/components/Loader";
+import Overview from "@/components/WorkoutOverview";
+import { ArrowPathIcon, MagnifyingGlassIcon, PlusIcon, UserIcon } from "@heroicons/react/20/solid";
 
 export default function Workouts() {
-
-  useEffect(() => {
-    const updateLimit = () => {
-      if (window.innerWidth > 1200) {
-        setLimit(11);
-      } else if (window.innerWidth > 800) {
-        setLimit(5);
-      } else {
-        setLimit(2);
-      }
-    };
-
-    updateLimit(); // Definir o limite inicial
-    window.addEventListener("resize", updateLimit);
-
-    return () => window.removeEventListener("resize", updateLimit);
-  }, []);
-
   const personalId = getUserId();
   const [workouts, setWorkouts] = useState<WorkoutType[]>([]);
   const [workout, setWorkout] = useState<WorkoutType>();
-  const [openModal, setOpenModal] = useState<boolean>(false);
-  const [openOverview, setOpenOverview] = useState<boolean>(false)
-  const [loading, setLoading] = useState<boolean>(true);
-
-  const [noRecord, setNoRecord] = useState<boolean>(false);
+  const [openModal, setOpenModal] = useState(false);
+  const [openOverview, setOpenOverview] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [noRecord, setNoRecord] = useState(false);
   const [aluno, setAluno] = useState<number>();
-  const [filteredWord, setFilteredWord] = useState<string>("");
-  const [filteredWorkouts, setfilteredWorkouts] = useState<WorkoutType[]>([])
-  const [limit, setLimit] = useState<number>(1);
+  const [filteredWord, setFilteredWord] = useState("");
+  const [filteredWorkouts, setFilteredWorkouts] = useState<WorkoutType[]>([]);
+  const [limit, setLimit] = useState(8);
+
+  const visibleWorkouts = filteredWorkouts.length ? filteredWorkouts : noRecord ? [] : workouts;
+  const visibleLimitedWorkouts = visibleWorkouts.slice(0, limit);
+
+  const alunoOptions = useMemo(() => {
+    return workouts
+      .filter((workout, index, self) => index === self.findIndex((item) => item.alunoId === workout.alunoId))
+      .map((workout) => ({
+        id: workout.alunoId,
+        name: `${workout.aluno?.name || ""} ${workout.aluno?.lastName || ""}`.trim(),
+      }));
+  }, [workouts]);
 
   const toggleModal = () => {
-    setOpenModal(!openModal);
+    setOpenModal((prev) => !prev);
   };
 
-  const toggleOverview = (workout: WorkoutType) => {
-    setWorkout(workout);
+  const toggleOverview = (selectedWorkout: WorkoutType) => {
+    setWorkout(selectedWorkout);
     setTimeout(() => setOpenOverview(true), 0);
   };
 
-  const handleFilter = (event: any) => {
+  const handleFilter = (event: React.ChangeEvent<HTMLInputElement>) => {
     setFilteredWord(event.target.value);
-  }
+  };
 
-  const handleSelectChange = (e: any) => {
-    const selectedValue = e.target.value;
-    setAluno(selectedValue);
+  const handleSelectChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const selectedValue = event.target.value;
+    setAluno(selectedValue ? Number(selectedValue) : undefined);
   };
 
   const handleBtnSubmit = () => {
-    if (aluno || filteredWord !== "") {
-      const filtered = workouts.filter(workout => {
-        const matchAluno = aluno ? workout.alunoId == aluno : true;
-        const matchTitle = filteredWord !== "" ? workout.title.includes(filteredWord) : true;
-        return matchAluno && matchTitle;
-      });
+    const normalizedSearch = filteredWord.trim().toLowerCase();
 
-      if (!filtered.length) {
-        setNoRecord(true)
-      }
-
-      setfilteredWorkouts(filtered);
+    if (!aluno && !normalizedSearch) {
+      setFilteredWorkouts([]);
+      setNoRecord(false);
+      return;
     }
-  }
+
+    const filtered = workouts.filter((workout) => {
+      const matchAluno = aluno ? workout.alunoId === aluno : true;
+      const matchTitle = normalizedSearch ? workout.title.toLowerCase().includes(normalizedSearch) : true;
+      return matchAluno && matchTitle;
+    });
+
+    setNoRecord(!filtered.length);
+    setFilteredWorkouts(filtered);
+    setLimit(8);
+  };
 
   const handleLimitBtn = () => {
-    let increment;
-    if (window.innerWidth > 1200) {
-      increment = 3;
-    } else if (window.innerWidth > 800) {
-      increment = 2;
-    } else {
-      increment = 1;
-    }
-
-    setLimit((prevLimit) => Math.min(prevLimit + increment, filteredWorkouts.length ? filteredWorkouts.length : noRecord ? [].length : workouts.length));
+    setLimit((prevLimit) => Math.min(prevLimit + 8, visibleWorkouts.length));
   };
 
   const handleRefreshBtn = () => {
     setFilteredWord("");
     setAluno(undefined);
-    setfilteredWorkouts([]);
+    setFilteredWorkouts([]);
     setNoRecord(false);
-  }
+    setLimit(8);
+  };
 
   const fetchWorkouts = async () => {
     try {
       const data = await apiService.getWorkouts("workout", personalId as number);
       if (Array.isArray(data)) {
         setWorkouts(data);
+        setFilteredWorkouts([]);
+        setNoRecord(false);
+        setLimit(8);
       } else {
-        console.error("Dados inesperados:", data);
+        setWorkouts([]);
+        setFilteredWorkouts([]);
+        setNoRecord(false);
       }
     } catch (error) {
       console.error("Erro ao buscar treinos:", error);
@@ -117,108 +111,170 @@ export default function Workouts() {
   }, [personalId]);
 
   return (
-    <>
-      <div className="min-h-full">
-        <Header />
-        <header className="bg-white shadow">
-          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-            <h1 className="text-3xl font-bold tracking-tight text-gray-900">Treinos</h1>
+    <div className="min-h-screen bg-white text-slate-950">
+      <Header />
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Treinos</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Treinos criados</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+              Gerencie os treinos dos seus alunos, revise exercícios e crie novos planos.
+            </p>
           </div>
-        </header>
-        <main>
-          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-            {loading ? (
-              <Loader />
-            ) : workouts.length > 0 ? (
-              <>
-                <div className='w-full flex items-center mb-5'>
-                  <section className='flex w-full justify-center xl:justify-normal gap-x-5'>
-                    <select value={aluno ?? ""} onChange={(e) => handleSelectChange(e)} name="aluno" className="w-[120PX] p-2 border-2 border-indigo-700 rounded-md focus:border-indigo-700 active:border-indigo-700">
-                      <option disabled selected hidden value="">Aluno</option>
-                      {workouts.filter((workout, index, self) =>
-                        index === self.findIndex((w) => w.alunoId === workout.alunoId)
-                      ).map(workout => (
-                        <>
-                          <option value={workout.alunoId}>{workout.aluno.name}</option>
-                        </>
-                      ))}
-                    </select>
-                    <select name="status" className="w-[120PX] p-2 border-2 border-indigo-700 rounded-md focus:border-indigo-700 active:border-indigo-700">
-                      <option disabled selected hidden value="">Status</option>
-                      <option value={0}>Ativo</option>
-                      <option value={1}>Concluido</option>
-                    </select>
-                    <section className='w-[500px] hidden md:flex'>
-                      <div className="relative w-full">
-                        <MagnifyingGlassIcon height={25} className="absolute left-2 top-1/2 -translate-y-1/2 text-indigo-500" />
-                        <input
-                          className="h-[50px] w-full pl-10 rounded-md outline-none bg-gray-100/80 shadow-md"
-                          type="text"
-                          placeholder="Digite seu nome..."
-                          onChange={handleFilter}
-                          value={filteredWord ?? ""}
-                        />
-                        <button onClick={handleBtnSubmit} className='absolute bg-indigo-700/80 top-[10px] right-3 text-white rounded-md px-4 py-1'>Buscar</button>
-                      </div>
-                    </section>
-                    <section className='flex items-center md:hidden'>
-                      <div onClick={handleBtnSubmit} className="bg-indigo-700/80 text-white rounded-md p-2 flex items-center cursor-pointer">
-                        Buscar
-                      </div>
-                    </section>
-                    <section className='flex items-center'>
-                      <div onClick={handleRefreshBtn} className="bg-indigo-700/80 text-white rounded-md p-2 flex items-center cursor-pointer">
-                        <ArrowPathIcon height={25} className="text-white" />
-                      </div>
-                    </section>
-                  </section>
+
+          {workouts.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleModal}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+            >
+              <PlusIcon className="h-5 w-5" aria-hidden="true" />
+              Novo treino
+            </button>
+          )}
+        </div>
+
+        {loading ? (
+          <Loader />
+        ) : workouts.length > 0 ? (
+          <>
+            <section className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <div className="grid gap-3 md:grid-cols-[220px_1fr_auto_auto]">
+                <select
+                  value={aluno ?? ""}
+                  onChange={handleSelectChange}
+                  name="aluno"
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-950 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+                >
+                  <option value="">Todos os alunos</option>
+                  {alunoOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="relative">
+                  <MagnifyingGlassIcon className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    className="h-full min-h-11 w-full rounded-lg border border-slate-200 bg-white px-4 py-3 pl-10 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+                    type="text"
+                    placeholder="Buscar por título do treino"
+                    onChange={handleFilter}
+                    value={filteredWord}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") handleBtnSubmit();
+                    }}
+                  />
                 </div>
-                <div>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-x-8">
-                    {(filteredWorkouts.length ? filteredWorkouts.slice(0, limit) : noRecord ? [] : workouts.slice(0, limit)).map((workout) => (
-                      <div onClick={() => { toggleOverview(workout) }} key={workout.id} className="group bg-gray-100 rounded-lg p-4 max-h-[200px] min-h-[168px] flex flex-col justify-between">
-                        <div>
-                          <h3 className="text-sm font-medium text-gray-700 capitalize mb-2">{workout.title}</h3>
-                          <p className="mt-2 text-sm text-gray-700 font-medium">Exercícios:</p>
-                          <ul className="list-disc list-inside text-sm text-gray-500 max-h-[120px] overflow-hidden">
-                            {workout.exercises.slice(0, 2).map((exercise, index) => (
-                              <li key={index} className="text-ellipsis">{exercise.name} - {exercise.reps} repetições</li>
-                            ))}
-                            {workout.exercises.length > 2 && (
-                              <li className="text-ellipsis text-gray-500">... e mais</li>
-                            )}
-                          </ul>
-                        </div>
 
-                        <p className='text-sm flex items-center mt-2 self-start'>
-                          <UserIcon height={15} className="mr-2 text-indigo-500" />
-                          {`${workout.aluno.name} ${workout.aluno.lastName}`}
-                        </p>
+                <button
+                  type="button"
+                  onClick={handleBtnSubmit}
+                  className="rounded-lg bg-slate-950 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                >
+                  Buscar
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRefreshBtn}
+                  className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-950"
+                >
+                  <span className="sr-only">Limpar filtros</span>
+                  <ArrowPathIcon className="h-5 w-5" />
+                </button>
+              </div>
+            </section>
+
+            <div className="mb-4 flex items-center justify-between">
+              <p className="text-sm text-slate-500">
+                <span className="font-semibold text-slate-950">{visibleWorkouts.length}</span> treinos encontrados
+              </p>
+            </div>
+
+            {visibleLimitedWorkouts.length ? (
+              <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleLimitedWorkouts.map((workout) => (
+                  <article
+                    onClick={() => toggleOverview(workout)}
+                    key={workout.id}
+                    className="group cursor-pointer rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-200 hover:shadow-md"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <h2 className="truncate text-base font-bold capitalize text-slate-950">{workout.title}</h2>
+                        {workout.description && (
+                          <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{workout.description}</p>
+                        )}
                       </div>
-                    ))}
-
-                    {workout && (
-                      <Overview personalId={personalId as number} fetchWorkouts={fetchWorkouts} workout={workout as WorkoutType} open={openOverview} setOpen={setOpenOverview} />
-                    )}
-                    {/* Card para criar um novo treino */}
-                    <div onClick={toggleModal} className="group bg-gray-100 p-4 rounded-lg flex items-center justify-center min-h-[168px] cursor-pointer">
-                      <button className="text-sm font-medium text-indigo-700">Criar Novo Treino</button>
+                      <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                        {workout.exercises.length} exercícios
+                      </span>
                     </div>
-                    {openModal && (
-                      <WorkoutModal personalId={personalId as number} fetchWorkouts={fetchWorkouts} toggleModal={toggleModal} />
-                    )}
-                  </div>
-                  <button disabled={limit >= (filteredWorkouts.length ? filteredWorkouts.length : noRecord ? [].length : workouts.length)} onClick={handleLimitBtn} className='rounded-md mt-5 w-3/4 mx-auto bg-indigo-700 flex items-center justify-center py-3 text-white shadow-md hover:bg-indigo-700/95 transition-all disabled:hover:bg-indigo-700'>
-                    Ver mais
-                  </button>
-                </div>
-              </>
+
+                    <div className="mt-5">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Exercícios</p>
+                      <ul className="mt-2 space-y-2">
+                        {workout.exercises.slice(0, 3).map((exercise, index) => (
+                          <li key={index} className="flex items-center justify-between gap-3 text-sm">
+                            <span className="truncate text-slate-700">{exercise.name}</span>
+                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                              {exercise.reps} reps
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {workout.exercises.length > 3 && (
+                        <p className="mt-2 text-xs text-slate-400">+ {workout.exercises.length - 3} exercícios</p>
+                      )}
+                    </div>
+
+                    <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4 text-sm text-slate-600">
+                      <UserIcon className="h-4 w-4 text-indigo-500" />
+                      <span className="truncate">
+                        {`${workout.aluno?.name || ""} ${workout.aluno?.lastName || ""}`.trim() || "Aluno não informado"}
+                      </span>
+                    </div>
+                  </article>
+                ))}
+              </section>
             ) : (
-              <HeroSection personalId={personalId as number} fetchWorkouts={fetchWorkouts} />
+              <section className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center">
+                <h2 className="text-lg font-semibold text-slate-950">Nenhum treino encontrado</h2>
+                <p className="mt-2 text-sm text-slate-500">Limpe os filtros ou tente buscar por outro título.</p>
+              </section>
             )}
-          </div>
-        </main>
-      </div>
-    </>
+
+            {workout && (
+              <Overview
+                personalId={personalId as number}
+                fetchWorkouts={fetchWorkouts}
+                workout={workout}
+                open={openOverview}
+                setOpen={setOpenOverview}
+              />
+            )}
+
+            {openModal && (
+              <WorkoutModal personalId={personalId as number} fetchWorkouts={fetchWorkouts} toggleModal={toggleModal} />
+            )}
+
+            {limit < visibleWorkouts.length && (
+              <button
+                onClick={handleLimitBtn}
+                className="mx-auto mt-6 flex w-full max-w-md items-center justify-center rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+              >
+                Ver mais
+              </button>
+            )}
+          </>
+        ) : (
+          <HeroSection personalId={personalId as number} fetchWorkouts={fetchWorkouts} />
+        )}
+      </main>
+    </div>
   );
 }

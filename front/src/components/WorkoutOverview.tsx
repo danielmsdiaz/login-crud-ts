@@ -1,108 +1,164 @@
-'use client'
+"use client"
 
-import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react'
-import { XMarkIcon } from '@heroicons/react/24/outline'
-import WorkoutType from '@/types/Workout'
-import apiService from '@/services/personalServices'
-import { useState } from 'react'
-import WorkoutModal from './WorkoutModal'
-import { UserIcon } from '@heroicons/react/20/solid'
+import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
+import { PencilIcon, TrashIcon, UserIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import WorkoutType from "@/types/Workout";
+import apiService from "@/services/personalServices";
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import WorkoutModal from "./WorkoutModal";
 
 type OverviewProps = {
-    open: boolean;
-    setOpen: React.Dispatch<React.SetStateAction<boolean>>;
-    workout: WorkoutType;
-    fetchWorkouts: () => void;
-    personalId: number;
+  open: boolean;
+  setOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  workout: WorkoutType;
+  fetchWorkouts: () => void;
+  personalId: number;
 };
 
 export default function Overview({ fetchWorkouts, workout, open, setOpen, personalId }: OverviewProps) {
-    const [openModal, setOpenModal] = useState<boolean>(false);
+  const [openModal, setOpenModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
-    const deleteWorkout = async () => {
-        await apiService.deleteWorkout("workout", workout.id as number).then((res) => {
-            if (res) {
-                setOpen(false);
-                fetchWorkouts();
-            }
-        });
-    };
+  const studentName = `${workout.aluno?.name || ""} ${workout.aluno?.lastName || ""}`.trim() || "Aluno não informado";
 
-    const toggleModal = () => {
-        setOpenModal(!openModal);
-    };
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [open, workout.id]);
 
-    return (
-        <>
-            {!openModal && (
-                <Dialog open={open} onClose={() => setOpen(false)} className="relative z-10">
-                    <DialogBackdrop
-                        transition
-                        className="fixed inset-0 hidden bg-gray-500 bg-opacity-75 transition-opacity md:block"
-                    />
-                    <div className="fixed inset-0 z-10 flex items-center justify-center p-6">
-                        <DialogPanel
-                            transition
-                            className="w-full max-w-lg bg-white rounded-xl shadow-2xl p-8"
-                        >
-                            <div className="relative">
-                                <button
-                                    type="button"
-                                    onClick={() => setOpen(false)}
-                                    className="absolute top-4 right-4 text-gray-400 hover:text-gray-500"
-                                >
-                                    <span className="sr-only">Close</span>
-                                    <XMarkIcon aria-hidden="true" className="h-6 w-6" />
-                                </button>
-                                <h2 className="text-3xl font-semibold text-gray-900 mb-4 capitalize">{workout.title}</h2>
-                                <hr className="my-4 border-gray-200" />
-                                <section aria-labelledby="information-heading" className="mt-6">
-                                    <h3 id="information-heading" className="sr-only">Workout information</h3>
-                                    <div className='flex items-center gap-x-2'>
-                                        <p className="text-lg font-medium text-gray-900">Descrição:</p>
-                                        <p className='text-sm text-gray-700 capitalize'>{workout.description}</p>
-                                    </div>
-                                </section>
-                                <section aria-labelledby="exercises-heading" className="mt-6">
-                                    <h3 id="exercises-heading" className="text-lg font-semibold text-gray-900">Exercícios</h3>
-                                    <ul className="mt-4 space-y-3 w-1/4 list-disc list-inside text-gray-900">
-                                        {workout.exercises.map((exercise, index) => (
-                                            <li key={index} className="text-sm">
-                                                <span>{exercise.name} - {exercise.reps} reps</span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </section>
-                                <hr className="my-6 border-gray-200" />
-                                <p className='text-sm flex items-center mt-2 self-start'>
-                                    <UserIcon height={15} className="mr-2 text-indigo-500" />
-                                    {`${workout.aluno.name} ${workout.aluno.lastName}`}
-                                </p>
-                                <hr className="my-6 border-gray-200" />
-                                <div className="flex justify-center space-x-6">
-                                    <button
-                                        type="button"
-                                        className="inline-flex items-center rounded-md border border-transparent bg-indigo-600 px-5 py-3 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                                        onClick={toggleModal}
-                                    >
-                                        Editar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="inline-flex items-center rounded-md border border-transparent bg-red-600 px-5 py-3 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
-                                        onClick={deleteWorkout}
-                                    >
-                                        Excluir
-                                    </button>
-                                </div>
-                            </div>
-                        </DialogPanel>
-                    </div>
-                </Dialog>
-            )}
-            {openModal && (
-                <WorkoutModal personalId={personalId} setOpen={setOpen} workout={workout} isEdit={true} fetchWorkouts={fetchWorkouts} toggleModal={toggleModal} />
-            )}
-        </>
-    );
+  const handleClose = () => {
+    setConfirmDelete(false);
+    setOpen(false);
+  };
+
+  const deleteWorkout = async () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+
+    try {
+      setIsDeleting(true);
+      await apiService.deleteWorkout("workout", workout.id as number);
+      toast.success("Treino excluído com sucesso.");
+      handleClose();
+      fetchWorkouts();
+    } catch (error: any) {
+      console.error("Erro ao excluir treino:", error);
+      toast.error(error?.response?.data?.error || "Não foi possível excluir o treino.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const toggleModal = () => {
+    setOpenModal((prev) => !prev);
+  };
+
+  return (
+    <>
+      {!openModal && (
+        <Dialog open={open} onClose={handleClose} className="relative z-50">
+          <DialogBackdrop transition className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm transition-opacity data-[closed]:opacity-0" />
+
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <DialogPanel transition className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl transition data-[closed]:scale-95 data-[closed]:opacity-0">
+              <div className="flex items-start justify-between border-b border-slate-100 p-6">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Treino</p>
+                  <h2 className="mt-1 truncate text-2xl font-bold capitalize tracking-tight text-slate-950">
+                    {workout.title}
+                  </h2>
+                  <div className="mt-3 flex items-center gap-2 text-sm text-slate-500">
+                    <UserIcon className="h-4 w-4 text-indigo-500" />
+                    {studentName}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <span className="sr-only">Fechar</span>
+                  <XMarkIcon aria-hidden="true" className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6">
+                <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <h3 className="text-sm font-semibold text-slate-950">Descrição</h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    {workout.description || "Sem descrição cadastrada."}
+                  </p>
+                </section>
+
+                <section className="mt-5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Exercícios</h3>
+                    <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                      {workout.exercises.length} itens
+                    </span>
+                  </div>
+
+                  <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                    {workout.exercises.map((exercise, index) => (
+                      <li key={`${exercise.name}-${index}`} className="flex items-center justify-between gap-4 px-4 py-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-950">{exercise.name}</p>
+                          <p className="mt-1 text-xs text-slate-500">Exercício {index + 1}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">
+                          {exercise.reps} reps
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+
+              <div className="border-t border-slate-100 bg-slate-50 px-6 py-4">
+                {confirmDelete && (
+                  <p className="mb-3 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    Clique em excluir novamente para confirmar.
+                  </p>
+                )}
+
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-5 py-3 text-sm font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                    onClick={deleteWorkout}
+                    disabled={isDeleting}
+                  >
+                    <TrashIcon className="h-4 w-4" aria-hidden="true" />
+                    {isDeleting ? "Excluindo..." : "Excluir"}
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+                    onClick={toggleModal}
+                  >
+                    <PencilIcon className="h-4 w-4" aria-hidden="true" />
+                    Editar
+                  </button>
+                </div>
+              </div>
+            </DialogPanel>
+          </div>
+        </Dialog>
+      )}
+
+      {openModal && (
+        <WorkoutModal
+          personalId={personalId}
+          setOpen={setOpen}
+          workout={workout}
+          isEdit={true}
+          fetchWorkouts={fetchWorkouts}
+          toggleModal={toggleModal}
+        />
+      )}
+    </>
+  );
 }

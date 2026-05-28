@@ -25,7 +25,7 @@ const AlunosCards = () => {
 
     const handleCancelContract = async (contract: any) => {
         const personalId = getUserId();
-        const data = { personalId: personalId as number, loggedUserId: contract.alunoId, id: contract.id, status: contract.status }
+        const data = { personalId: personalId as number, loggedUserId: contract.alunoId, id: contract.id, action: "finish" as const }
 
         try {
             const response = await apiService.deleteContract("delete", data);

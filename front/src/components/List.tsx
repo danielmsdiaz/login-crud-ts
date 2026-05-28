@@ -37,15 +37,15 @@ const List = ({ personais, loggedUser }: ListProps) => {
   }, [loggedUser, refresh]);
 
   useEffect(() => {
-    setHasPendingContracts(Boolean(userContracts?.length));
+    setHasPendingContracts(Boolean(userContracts?.some((contract) => contract.status === "pending" || contract.status === "accepted")));
   }, [userContracts]);
 
   const toggleModal = (personal: Personal | null) => {
     setCurrentPersonal(personal);
   };
 
-  const cancelSolicitation = async () => {
-    const data = { loggedUserId: loggedUser };
+  const cancelSolicitation = async (contractId: number) => {
+    const data = { id: contractId, loggedUserId: loggedUser, action: "cancel" as const };
 
     try {
       const response = await apiService.deleteContract("delete", data);
@@ -55,7 +55,8 @@ const List = ({ personais, loggedUser }: ListProps) => {
         return;
       }
 
-      toast.success("Contrato cancelado com sucesso.");
+      toast.success("Solicitação cancelada com sucesso.");
+      setUserContracts((prev) => prev?.filter((contract) => contract.id !== contractId));
       setHasPendingContracts(false);
       setRefresh((prev) => !prev);
     } catch (error) {
@@ -77,7 +78,11 @@ const List = ({ personais, loggedUser }: ListProps) => {
     <>
       <div className="grid gap-4 xl:grid-cols-2">
         {personais.map((person) => {
-          const hasContract = Boolean(userContracts?.some((contract) => contract.personalId === person.id));
+          const activeContract = userContracts?.find(
+            (contract) =>
+              contract.personalId === person.id &&
+              (contract.status === "pending" || contract.status === "accepted")
+          );
 
           return (
             <article key={person.id} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-200 hover:shadow-md">
@@ -123,12 +128,12 @@ const List = ({ personais, loggedUser }: ListProps) => {
                   </p>
                 </div>
 
-                {hasContract ? (
+                {activeContract ? (
                   <button
-                    onClick={cancelSolicitation}
+                    onClick={() => cancelSolicitation(activeContract.id as number)}
                     className="rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 focus:outline-none focus:ring-4 focus:ring-rose-100"
                   >
-                    Cancelar solicitação
+                    {activeContract.status === "accepted" ? "Finalizar contrato" : "Cancelar solicitação"}
                   </button>
                 ) : (
                   <button

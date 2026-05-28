@@ -1,276 +1,315 @@
-import React, { useEffect, useState } from 'react';
-import apiService from '@/services/personalServices';
-import { getUserId } from '@/helpers/jwtUtils';
-import WorkoutType from '@/types/Workout';
-import WorkoutDropdown from './WorkoutDropdown';
+import React, { useEffect, useMemo, useState } from "react";
+import { PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import toast from "react-hot-toast";
+import apiService from "@/services/personalServices";
+import { getUserId } from "@/helpers/jwtUtils";
+import WorkoutType from "@/types/Workout";
+import WorkoutDropdown from "./WorkoutDropdown";
 
-type ModalProps = {
-    toggleModal: () => void;
-    fetchWorkouts: () => void;
-    isEdit?: boolean
-    workout?: WorkoutType
-    setOpen?: React.Dispatch<React.SetStateAction<boolean>>;
-    personalId: number
+type Exercise = {
+  name: string;
+  reps: string;
 };
 
-const WorkoutModal = ({ fetchWorkouts, toggleModal, isEdit = false, workout = undefined, setOpen, personalId }: ModalProps) => {
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
-    const [exercises, setExercises] = useState([{ name: '', reps: '' }]);
-    const [alunos, setAlunos] = useState<{ name: string, id: number | null }[]>([{ name: '', id: null }]);
-    const [selectedAluno, setSelectedAluno] = useState<number | null>(null);
+type ModalProps = {
+  toggleModal: () => void;
+  fetchWorkouts: () => void;
+  isEdit?: boolean;
+  workout?: WorkoutType;
+  setOpen?: React.Dispatch<React.SetStateAction<boolean>>;
+  personalId: number;
+};
 
-    const fetchAlunos = async () => {
-        try {
-            const data = await apiService.getAlunos("alunos", personalId);
-    
-            if (Array.isArray(data)) {
-                setAlunos((prevAlunos) => {
-                    const newAlunos = data.map((aluno) => ({ name: aluno.name, id: aluno.id }));
-                    const alunosUnique = [...prevAlunos, ...newAlunos].filter(
-                        (aluno, index, self) =>
-                            index === self.findIndex((a) => a.id === aluno.id)
-                    );
-                    return alunosUnique;
-                });
-            } else {
-                console.error("Dados inesperados:", data);
-            }
-        } catch (error) {
-            console.error("Erro ao buscar alunos:", error);
-        }
-    };
+type FormErrors = {
+  title?: string;
+  selectedAluno?: string;
+  exercises?: string;
+};
 
-    useEffect(() => {
-        if (workout) {
-            setTitle(workout.title || '');
-            setDescription(workout.description || '');
-            setExercises(workout.exercises || [{ name: '', reps: '' }]);
-            setSelectedAluno(workout.alunoId as number);
-        }
-    }, [workout]);
+const fieldClass =
+  "block w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100";
+const labelClass = "text-sm font-medium text-slate-700";
+const errorClass = "mt-1 text-sm text-red-600";
 
-    useEffect(() => {
-        fetchAlunos();
-    }, []);
+const emptyExercise = { name: "", reps: "" };
 
-    const handleAddExercise = () => {
-        setExercises([...exercises, { name: '', reps: '' }]);
-    };
+const WorkoutModal = ({ fetchWorkouts, toggleModal, isEdit = false, workout, setOpen, personalId }: ModalProps) => {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [exercises, setExercises] = useState<Exercise[]>([emptyExercise]);
+  const [alunos, setAlunos] = useState<{ name: string; id: number | null }[]>([]);
+  const [selectedAluno, setSelectedAluno] = useState<number | null>(null);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const handleRemoveExercise = (index: number) => {
-        setExercises(exercises.filter((_, i) => i !== index));
-    };
+  const modalTitle = isEdit ? "Editar treino" : "Novo treino";
+  const actionLabel = isEdit ? "Salvar alterações" : "Criar treino";
 
-    const handleExerciseChange = (index: number, field: string, value: string) => {
-        const newExercises = exercises.map((exercise, i) =>
-            i === index ? { ...exercise, [field]: value } : exercise
-        );
-        setExercises(newExercises);
-    };
+  const fetchAlunos = async () => {
+    try {
+      const data = await apiService.getAlunos("alunos", personalId);
 
-    const handleAlunoChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-        const value = e.target.value;
-        setSelectedAluno(value ? parseInt(value) : null);
+      if (Array.isArray(data)) {
+        const uniqueAlunos = data
+          .map((aluno) => ({ name: `${aluno.name} ${aluno.lastName || ""}`.trim(), id: aluno.id }))
+          .filter((aluno, index, self) => index === self.findIndex((item) => item.id === aluno.id));
+
+        setAlunos(uniqueAlunos);
+      } else {
+        setAlunos([]);
+      }
+    } catch (error) {
+      console.error("Erro ao buscar alunos:", error);
+      toast.error("Não foi possível carregar seus alunos.");
+    }
+  };
+
+  useEffect(() => {
+    if (workout) {
+      setTitle(workout.title || "");
+      setDescription(workout.description || "");
+      setExercises(workout.exercises?.length ? workout.exercises : [emptyExercise]);
+      setSelectedAluno(workout.alunoId || workout.aluno?.id || null);
+    }
+  }, [workout]);
+
+  useEffect(() => {
+    fetchAlunos();
+  }, []);
+
+  const validExercises = useMemo(() => {
+    return exercises.filter((exercise) => exercise.name.trim() && Number(exercise.reps) > 0);
+  }, [exercises]);
+
+  const validate = () => {
+    const nextErrors: FormErrors = {};
+
+    if (!title.trim()) {
+      nextErrors.title = "Informe o título do treino.";
+    }
+
+    if (!selectedAluno) {
+      nextErrors.selectedAluno = "Selecione um aluno.";
+    }
+
+    if (!validExercises.length || validExercises.length !== exercises.length) {
+      nextErrors.exercises = "Preencha nome e repetições de todos os exercícios.";
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleAddExercise = () => {
+    setExercises((prev) => [...prev, { ...emptyExercise }]);
+  };
+
+  const handleRemoveExercise = (index: number) => {
+    setExercises((prev) => (prev.length === 1 ? prev : prev.filter((_, itemIndex) => itemIndex !== index)));
+  };
+
+  const handleExerciseChange = (index: number, field: keyof Exercise, value: string) => {
+    setExercises((prev) =>
+      prev.map((exercise, itemIndex) =>
+        itemIndex === index ? { ...exercise, [field]: value } : exercise
+      )
+    );
+  };
+
+  const handleAlunoChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = event.target.value;
+    setSelectedAluno(value ? Number(value) : null);
+  };
+
+  const closeModal = () => {
+    toggleModal();
+    if (setOpen) {
+      setOpen(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!validate()) return;
+
+    try {
+      setIsSubmitting(true);
+      const loggedPersonalId = getUserId();
+      const data = {
+        title: title.trim(),
+        description: description.trim(),
+        exercises: validExercises,
+        personalId: loggedPersonalId,
+        selectedAluno,
       };
 
-    const handleSubmit = () => {
-        const personalId = getUserId();
-        const data = { title, description, exercises, personalId, selectedAluno };
-        
-        apiService.postWorkout("workout", data).then((res) => {
-            if (res) {
-                fetchWorkouts();
-            }
-        });
-        toggleModal();
-    };
+      await apiService.postWorkout("workout", data);
+      toast.success("Treino criado com sucesso.");
+      fetchWorkouts();
+      closeModal();
+    } catch (error: any) {
+      console.error("Erro ao criar treino:", error);
+      toast.error(error?.response?.data?.error || "Não foi possível criar o treino.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-    const handleEdit = () => {
-        if (!workout) return;
-    
-        // Criar um objeto com apenas os valores alterados
-        const updatedFields: any = {};
-    
-        if (title !== workout.title) updatedFields.title = title;
-        if (description !== workout.description) updatedFields.description = description;
-        if (selectedAluno !== workout.aluno?.id) updatedFields.aluno = selectedAluno;
-        
-        // Comparar lista de exercícios
-        const exercisesChanged = JSON.stringify(exercises) !== JSON.stringify(workout.exercises);
-        if (exercisesChanged) updatedFields.exercises = exercises;
-    
-        // Só enviar a requisição se houver mudanças
-        if (Object.keys(updatedFields).length === 0) {
-            console.log("Nenhuma alteração detectada.");
-            return;
-        }
+  const handleEdit = async () => {
+    if (!workout || !validate()) return;
 
-        console.log(updatedFields);
-        
-        apiService.editWorkout("workout", workout.id as number, updatedFields).then((res) => {
-            if (res) {
-                fetchWorkouts();
-            }
-        });
-    
-        toggleModal();
-        if (setOpen) {
-            setOpen(false);
-        }
-    };
-    
+    const updatedFields: Partial<WorkoutType> & { aluno?: number | null } = {};
 
+    if (title.trim() !== workout.title) updatedFields.title = title.trim();
+    if (description.trim() !== (workout.description || "")) updatedFields.description = description.trim();
+    if (selectedAluno !== (workout.aluno?.id || workout.alunoId || null)) updatedFields.aluno = selectedAluno;
+    if (JSON.stringify(validExercises) !== JSON.stringify(workout.exercises)) updatedFields.exercises = validExercises;
 
-    return (
-        <>
-            {/* Overlay */}
-            <div className="fixed inset-0 bg-black bg-opacity-50 z-40" onClick={toggleModal}></div>
+    if (!Object.keys(updatedFields).length) {
+      toast("Nenhuma alteração para salvar.");
+      return;
+    }
 
-            {/* Main modal */}
-            <div
-                id="create-workout-modal"
-                tabIndex={-1}
-                aria-hidden="true"
-                className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden"
-            >
-                <div className="relative p-4 w-full max-w-md max-h-full">
-                    {/* Modal content */}
-                    <div className="relative bg-white rounded-lg shadow dark:bg-gray-700">
-                        {/* Modal header */}
-                        <div className="flex justify-between items-center p-4 border-b rounded-t dark:border-gray-600">
-                            {isEdit ? (
-                                <h3 className="text-xl font-semibold text-indigo-700 dark:text-white">
-                                    Editar treino
-                                </h3>
-                            ) : (
-                                <h3 className="text-xl font-semibold text-indigo-700 dark:text-white">
-                                    Novo Treino
-                                </h3>
-                            )}
-                            <button
-                                type="button"
-                                className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm p-1.5 ml-auto inline-flex items-center dark:hover:bg-gray-600 dark:hover:text-white"
-                                onClick={toggleModal}
-                            >
-                                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                    <path
-                                        fillRule="evenodd"
-                                        d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                                        clipRule="evenodd"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                        {/* Modal body */}
-                        <div className="p-6 space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-white">
-                                    Título do Treino
-                                </label>
-                                <input
-                                    type="text"
-                                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-600 dark:text-white"
-                                    value={title}
-                                    onChange={(e) => setTitle(e.target.value)}
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-white">
-                                    Descrição (Opcional)
-                                </label>
-                                <textarea
-                                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-600 dark:text-white"
-                                    value={description}
-                                    onChange={(e) => setDescription(e.target.value)}
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-white">
-                                    Aluno (Opcional)
-                                </label>
-                                <WorkoutDropdown selectedAluno={selectedAluno as number} onChange={handleAlunoChange} listAlunos={alunos} />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-white">
-                                    Exercícios
-                                </label>
-                                <div className="space-y-2">
-                                    {exercises.map((exercise, index) => (
-                                        <div key={index} className="flex items-center space-x-2">
-                                            <input
-                                                type="text"
-                                                placeholder="Nome do exercício"
-                                                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-600 dark:text-white"
-                                                value={exercise.name}
-                                                onChange={(e) => handleExerciseChange(index, 'name', e.target.value)}
-                                            />
-                                            <input
-                                                type="number"
-                                                placeholder="Repetições"
-                                                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-600 dark:text-white"
-                                                value={exercise.reps}
-                                                onChange={(e) => handleExerciseChange(index, 'reps', e.target.value)}
-                                            />
-                                            <button
-                                                type="button"
-                                                className="text-red-500 hover:text-red-700"
-                                                onClick={() => handleRemoveExercise(index)}
-                                            >
-                                                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                                    <path
-                                                        fillRule="evenodd"
-                                                        d="M6 4a1 1 0 00-1 1v1H4a1 1 0 00-1 1v1a1 1 0 001 1h1v1a1 1 0 001 1h4a1 1 0 001-1v-1h1a1 1 0 001-1V7a1 1 0 00-1-1h-1V5a1 1 0 00-1-1H6zM4 7v6h12V7H4z"
-                                                        clipRule="evenodd"
-                                                    />
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    ))}
-                                    <div className="flex justify-center">
-                                        <button
-                                            type="button"
-                                            className="mt-2 text-white bg-indigo-700 hover:bg-indigo-800 focus:ring-4 focus:outline-none focus:ring-indigo-300 font-medium rounded-lg text-sm px-4 py-2 text-center dark:bg-indigo-600 dark:hover:bg-indigo-700 dark:focus:ring-indigo-800"
-                                            onClick={handleAddExercise}
-                                        >
-                                            Adicionar Exercício
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        {/* Modal footer */}
-                        <div className="flex items-center justify-center p-6 space-x-4 border-t border-gray-200 rounded-b dark:border-gray-600">
-                            <button
-                                type="button"
-                                className="text-gray-700 bg-gray-200 hover:bg-gray-300 focus:ring-4 focus:outline-none focus:ring-gray-400 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-gray-500 dark:text-white dark:hover:bg-gray-600"
-                                onClick={toggleModal}
-                            >
-                                Cancelar
-                            </button>
-                            {isEdit ? (
-                                <button
-                                    type="button"
-                                    className="text-white bg-indigo-700 hover:bg-indigo-800 focus:ring-4 focus:outline-none focus:ring-indigo-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-indigo-600 dark:hover:bg-indigo-700 dark:focus:ring-indigo-800"
-                                    onClick={handleEdit}
-                                >
-                                    Editar Treino
-                                </button>
-                            ) : (
-                                <button
-                                    type="button"
-                                    className="text-white bg-indigo-700 hover:bg-indigo-800 focus:ring-4 focus:outline-none focus:ring-indigo-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-indigo-600 dark:hover:bg-indigo-700 dark:focus:ring-indigo-800"
-                                    onClick={handleSubmit}
-                                >
-                                    Criar Treino
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                </div>
+    try {
+      setIsSubmitting(true);
+      await apiService.editWorkout("workout", workout.id as number, updatedFields as WorkoutType);
+      toast.success("Treino atualizado com sucesso.");
+      fetchWorkouts();
+      closeModal();
+    } catch (error: any) {
+      console.error("Erro ao editar treino:", error);
+      toast.error(error?.response?.data?.error || "Não foi possível editar o treino.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50">
+      <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={closeModal} />
+
+      <div className="relative flex min-h-full items-center justify-center p-4">
+        <section className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl">
+          <div className="flex items-start justify-between border-b border-slate-100 p-6">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Treinos</p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">{modalTitle}</h2>
+              <p className="mt-2 text-sm text-slate-500">
+                Monte uma sessão com aluno, descrição e exercícios planejados.
+              </p>
             </div>
-        </>
-    );
+            <button
+              type="button"
+              className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              onClick={closeModal}
+            >
+              <span className="sr-only">Fechar</span>
+              <XMarkIcon className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-6 overflow-y-auto p-6">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <label className={labelClass}>Título do treino</label>
+                <input
+                  type="text"
+                  className={fieldClass}
+                  placeholder="Ex: Pernas e mobilidade"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+                {errors.title && <p className={errorClass}>{errors.title}</p>}
+              </div>
+
+              <div className="space-y-2">
+                <label className={labelClass}>Aluno</label>
+                <WorkoutDropdown selectedAluno={selectedAluno} onChange={handleAlunoChange} listAlunos={alunos} />
+                {errors.selectedAluno && <p className={errorClass}>{errors.selectedAluno}</p>}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className={labelClass}>Descrição</label>
+              <textarea
+                className={`${fieldClass} min-h-24 resize-none`}
+                placeholder="Objetivo, observações e cuidados deste treino"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-950">Exercícios</h3>
+                  <p className="mt-1 text-sm text-slate-500">Adicione cada exercício com o número de repetições.</p>
+                </div>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"
+                  onClick={handleAddExercise}
+                >
+                  <PlusIcon className="h-4 w-4" aria-hidden="true" />
+                  Adicionar
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {exercises.map((exercise, index) => (
+                  <div key={index} className="grid gap-3 rounded-lg bg-white p-3 ring-1 ring-slate-200 sm:grid-cols-[1fr_140px_40px]">
+                    <input
+                      type="text"
+                      placeholder="Nome do exercício"
+                      className={fieldClass}
+                      value={exercise.name}
+                      onChange={(event) => handleExerciseChange(index, "name", event.target.value)}
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="Reps"
+                      className={fieldClass}
+                      value={exercise.reps}
+                      onChange={(event) => handleExerciseChange(index, "reps", event.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="flex h-11 items-center justify-center rounded-lg text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                      onClick={() => handleRemoveExercise(index)}
+                      disabled={exercises.length === 1}
+                    >
+                      <span className="sr-only">Remover exercício</span>
+                      <TrashIcon className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {errors.exercises && <p className={errorClass}>{errors.exercises}</p>}
+            </div>
+          </div>
+
+          <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              className="rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+              onClick={closeModal}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
+              onClick={isEdit ? handleEdit : handleSubmit}
+            >
+              {isSubmitting ? "Salvando..." : actionLabel}
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
 };
 
 export default WorkoutModal;

@@ -1,12 +1,13 @@
 import apiService from '@/services/contractServices';
 import React, { useEffect, useRef, useState } from 'react';
 import { getUserId } from '@/helpers/jwtUtils';
+import toast from 'react-hot-toast';
 
 type ContractModalProps = {
     toggleModal: React.Dispatch<React.SetStateAction<boolean>>;
     alunoId: number;
     refresh: React.Dispatch<React.SetStateAction<boolean>>
-    activeContract: { id: number, status: boolean } | null;
+    activeContract: { id: number, status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'finished' } | null;
 };
 
 const ContractModal = ({ toggleModal, alunoId, refresh, activeContract }: ContractModalProps) => {
@@ -15,16 +16,21 @@ const ContractModal = ({ toggleModal, alunoId, refresh, activeContract }: Contra
 
     const handleRefuseContract = async () => {
         const personalId = getUserId();
-        const data = { personalId: personalId as number, loggedUserId: alunoId, id: activeContract?.id, status: activeContract?.status }
+        const data = {
+            personalId: personalId as number,
+            loggedUserId: alunoId,
+            id: activeContract?.id,
+            action: activeContract?.status === "pending" ? "reject" as const : "finish" as const
+        }
 
         try {
             const response = await apiService.deleteContract("delete", data);
 
             if (!response) {
-                return alert("Erro ao cancelar o contrato")
+                return toast.error("Erro ao atualizar o contrato")
             }
 
-            alert("Contrato cancelado com sucesso")
+            toast.success(activeContract?.status === "pending" ? "Contrato recusado com sucesso" : "Contrato finalizado com sucesso")
             setIsVisible(false);
             setTimeout(() => {
                 toggleModal(false);
@@ -38,16 +44,16 @@ const ContractModal = ({ toggleModal, alunoId, refresh, activeContract }: Contra
 
     const handleAcceptContract = async () => {
         const personalId = getUserId();
-        const data = { personalId: personalId as number, loggedUserId: alunoId, id: activeContract?.id }
+        const data = { personalId: personalId as number, loggedUserId: alunoId, id: activeContract?.id, action: "accept" as const }
 
         try {
             const response = await apiService.putContract("put", data);
 
             if (!response) {
-                return alert("Erro ao aceitar o contrato")
+                return toast.error("Erro ao aceitar o contrato")
             }
 
-            alert("Contrato aceito com sucesso")
+            toast.success("Contrato aceito com sucesso")
             setIsVisible(false);
             setTimeout(() => {
                 toggleModal(false);
@@ -128,7 +134,7 @@ const ContractModal = ({ toggleModal, alunoId, refresh, activeContract }: Contra
                                 <strong>Preço:</strong> {"personal.price"}
                             </p>
                         </div>
-                        {!activeContract?.status ? (
+                        {activeContract?.status === "pending" ? (
                             <div className="flex items-center justify-center p-6 border-t border-gray-200 rounded-b dark:border-gray-600 space-x-4">
                                 <button
                                     type="button"

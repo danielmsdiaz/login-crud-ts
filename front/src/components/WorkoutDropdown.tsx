@@ -3,22 +3,20 @@ import React from 'react';
 type DropdownProps = {
   listAlunos: { name: string, id: number | null  }[];
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
-  selectedAluno: number;
+  selectedAluno: number | null;
 };
 
 const WorkoutDropdown = ({ listAlunos, onChange, selectedAluno }: DropdownProps) => {
-
-  listAlunos = listAlunos.filter((aluno, index) => index !== 0)
-
   return (
     <select
-      className="w-full p-2 mt-2 border-2 border-indigo-600 rounded-md bg-white text-gray-800 focus:outline-none focus:ring-1 focus:ring-indigo-400 transition-all duration-200"
+      className="block w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-950 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 disabled:bg-slate-50 disabled:text-slate-400"
       name="selectedAluno"
       aria-label="Selecione um aluno"
       onChange={onChange}
-      value={selectedAluno}
+      value={selectedAluno ?? ""}
+      disabled={!listAlunos.length}
     >
-      <option value="" disabled selected>Selecione um aluno</option>
+      <option value="" disabled>Selecione um aluno</option>
       {listAlunos.map((aluno) => (
         <option key={aluno.id} value={aluno.id as number}>
           {aluno.name}

@@ -43,7 +43,7 @@ export default function Dashboard() {
       personalId: contract.personalId as number,
       loggedUserId: contract.alunoId,
       id: contract.id,
-      status: contract.status,
+      action: "finish" as const,
     };
 
     try {
