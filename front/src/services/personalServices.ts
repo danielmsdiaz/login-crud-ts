@@ -17,6 +17,16 @@ const apiService = {
     }
   },
 
+  getAlunoWorkouts: async (endpoint: string, alunoId: number) => {
+    try {
+      const response = await api.get(`${endpoint}/aluno/${alunoId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Erro ao fazer requisição GET:', error);
+      throw error;
+    }
+  },
+
   postWorkout: async (endpoint: string, data: WorkoutType) => {
     try {
       const response = await api.post(endpoint, data);
@@ -43,6 +53,16 @@ const apiService = {
       return response.data;
     } catch (error) {
       console.error('Erro ao fazer requisição DELETE:', error);
+      throw error;
+    }
+  },
+
+  completeWorkout: async (endpoint: string, workoutId: number) => {
+    try {
+      const response = await api.patch(`${endpoint}/${workoutId}/complete`);
+      return response.data;
+    } catch (error) {
+      console.error('Erro ao fazer requisição PATCH:', error);
       throw error;
     }
   },

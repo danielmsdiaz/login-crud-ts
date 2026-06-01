@@ -1,7 +1,7 @@
 "use client"
 
 import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
-import { PencilIcon, TrashIcon, UserIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import { CalendarDaysIcon, CheckCircleIcon, PencilIcon, TrashIcon, UserIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import WorkoutType from "@/types/Workout";
 import apiService from "@/services/personalServices";
 import { useEffect, useState } from "react";
@@ -13,15 +13,45 @@ type OverviewProps = {
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
   workout: WorkoutType;
   fetchWorkouts: () => void;
-  personalId: number;
+  personalId?: number;
+  allowManage?: boolean;
+  allowComplete?: boolean;
+  onComplete?: (workout: WorkoutType) => Promise<void> | void;
 };
 
-export default function Overview({ fetchWorkouts, workout, open, setOpen, personalId }: OverviewProps) {
+const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "long",
+  year: "numeric",
+});
+
+export default function Overview({
+  fetchWorkouts,
+  workout,
+  open,
+  setOpen,
+  personalId,
+  allowManage = true,
+  allowComplete = false,
+  onComplete,
+}: OverviewProps) {
   const [openModal, setOpenModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const studentName = `${workout.aluno?.name || ""} ${workout.aluno?.lastName || ""}`.trim() || "Aluno não informado";
+  const studentName = `${workout.aluno?.name || ""} ${workout.aluno?.lastName || ""}`.trim();
+  const personalName = `${workout.personal?.name || ""} ${workout.personal?.lastName || ""}`.trim();
+  const ownerName = studentName || personalName || "Responsável não informado";
+  const scheduledDate = workout.scheduledDate ? dateFormatter.format(new Date(workout.scheduledDate)) : "Sem data definida";
+  const isCompleted = workout.status === "completed";
+  const isMissed = workout.status === "missed";
+  const statusLabel = isCompleted ? "Concluído" : isMissed ? "Perdido" : "Pendente";
+  const statusClass = isCompleted
+    ? "bg-emerald-50 text-emerald-700"
+    : isMissed
+      ? "bg-rose-50 text-rose-700"
+      : "bg-amber-50 text-amber-700";
 
   useEffect(() => {
     setConfirmDelete(false);
@@ -56,6 +86,27 @@ export default function Overview({ fetchWorkouts, workout, open, setOpen, person
     setOpenModal((prev) => !prev);
   };
 
+  const completeWorkout = async () => {
+    try {
+      setIsCompleting(true);
+
+      if (onComplete) {
+        await onComplete(workout);
+      } else {
+        await apiService.completeWorkout("workout", workout.id as number);
+        toast.success("Treino marcado como concluído.");
+        fetchWorkouts();
+      }
+
+      handleClose();
+    } catch (error: any) {
+      console.error("Erro ao concluir treino:", error);
+      toast.error(error?.response?.data?.error || "Não foi possível concluir o treino.");
+    } finally {
+      setIsCompleting(false);
+    }
+  };
+
   return (
     <>
       {!openModal && (
@@ -70,9 +121,18 @@ export default function Overview({ fetchWorkouts, workout, open, setOpen, person
                   <h2 className="mt-1 truncate text-2xl font-bold capitalize tracking-tight text-slate-950">
                     {workout.title}
                   </h2>
-                  <div className="mt-3 flex items-center gap-2 text-sm text-slate-500">
-                    <UserIcon className="h-4 w-4 text-indigo-500" />
-                    {studentName}
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-500">
+                    <span className="inline-flex items-center gap-2">
+                      <UserIcon className="h-4 w-4 text-indigo-500" />
+                      {ownerName}
+                    </span>
+                    <span className="inline-flex items-center gap-2">
+                      <CalendarDaysIcon className="h-4 w-4 text-indigo-500" />
+                      {scheduledDate}
+                    </span>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass}`}>
+                      {statusLabel}
+                    </span>
                   </div>
                 </div>
                 <button
@@ -118,30 +178,52 @@ export default function Overview({ fetchWorkouts, workout, open, setOpen, person
               </div>
 
               <div className="border-t border-slate-100 bg-slate-50 px-6 py-4">
-                {confirmDelete && (
+                {confirmDelete && allowManage && (
                   <p className="mb-3 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">
                     Clique em excluir novamente para confirmar.
                   </p>
                 )}
 
                 <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-5 py-3 text-sm font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-                    onClick={deleteWorkout}
-                    disabled={isDeleting}
-                  >
-                    <TrashIcon className="h-4 w-4" aria-hidden="true" />
-                    {isDeleting ? "Excluindo..." : "Excluir"}
-                  </button>
-                  <button
-                    type="button"
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-100"
-                    onClick={toggleModal}
-                  >
-                    <PencilIcon className="h-4 w-4" aria-hidden="true" />
-                    Editar
-                  </button>
+                  {allowManage && (
+                    <>
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-5 py-3 text-sm font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                        onClick={deleteWorkout}
+                        disabled={isDeleting}
+                      >
+                        <TrashIcon className="h-4 w-4" aria-hidden="true" />
+                        {isDeleting ? "Excluindo..." : "Excluir"}
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+                        onClick={toggleModal}
+                      >
+                        <PencilIcon className="h-4 w-4" aria-hidden="true" />
+                        Editar
+                      </button>
+                    </>
+                  )}
+
+                  {allowComplete && (
+                    <button
+                      type="button"
+                      disabled={isCompleted || isMissed || isCompleting}
+                      onClick={completeWorkout}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                    >
+                      <CheckCircleIcon className="h-4 w-4" aria-hidden="true" />
+                      {isCompleted
+                        ? "Treino concluído"
+                        : isMissed
+                          ? "Treino perdido"
+                          : isCompleting
+                            ? "Concluindo..."
+                            : "Marcar como concluído"}
+                    </button>
+                  )}
                 </div>
               </div>
             </DialogPanel>
@@ -151,7 +233,7 @@ export default function Overview({ fetchWorkouts, workout, open, setOpen, person
 
       {openModal && (
         <WorkoutModal
-          personalId={personalId}
+          personalId={personalId as number}
           setOpen={setOpen}
           workout={workout}
           isEdit={true}

@@ -5,13 +5,19 @@ import Card from "@/components/Card";
 import PersonalCard from "@/components/PersonalCard";
 import CalendarComponent from "@/components/Calendar";
 import Loader from "@/components/Loader";
+import Overview from "@/components/WorkoutOverview";
 import { getUserId } from "@/helpers/jwtUtils";
 import apiService from "@/services/contractServices";
+import workoutService from "@/services/personalServices";
+import WorkoutType from "@/types/Workout";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 
 export default function Dashboard() {
   const [contract, setContract] = useState<any>();
+  const [workouts, setWorkouts] = useState<WorkoutType[]>([]);
+  const [selectedWorkout, setSelectedWorkout] = useState<WorkoutType>();
+  const [openWorkout, setOpenWorkout] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [refresh, setRefresh] = useState<boolean>(false);
 
@@ -33,6 +39,23 @@ export default function Dashboard() {
       toast.error("Não foi possível carregar seu dashboard.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchWorkouts = async () => {
+    try {
+      const alunoId = getUserId();
+
+      if (!alunoId) {
+        setWorkouts([]);
+        return;
+      }
+
+      const data = await workoutService.getAlunoWorkouts("workout", alunoId);
+      setWorkouts(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Erro ao buscar treinos:", error);
+      toast.error("Não foi possível carregar seus treinos.");
     }
   };
 
@@ -64,12 +87,38 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchAlunos();
+    fetchWorkouts();
   }, [refresh]);
 
   const personalName = useMemo(() => {
     if (!hasPersonal) return "Sem personal ativo";
     return `${contract.personal.name} ${contract.personal.lastName || ""}`;
   }, [contract, hasPersonal]);
+
+  const completedWorkouts = useMemo(() => (
+    workouts.filter((workout) => workout.status === "completed").length
+  ), [workouts]);
+
+  const missedWorkouts = useMemo(() => (
+    workouts.filter((workout) => workout.status === "missed").length
+  ), [workouts]);
+
+  const nextWorkouts = useMemo(() => (
+    workouts
+      .filter((workout) => workout.status === "pending")
+      .slice(0, 4)
+  ), [workouts]);
+
+  const openWorkoutDetails = (workout: WorkoutType) => {
+    setSelectedWorkout(workout);
+    setOpenWorkout(true);
+  };
+
+  const handleCompleteWorkout = async (workout: WorkoutType) => {
+    await workoutService.completeWorkout("workout", workout.id as number);
+    toast.success("Treino marcado como concluído.");
+    await fetchWorkouts();
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
@@ -120,28 +169,84 @@ export default function Dashboard() {
                 <Card
                   status="finished"
                   title="Treinos finalizados"
-                  subtitle="20"
-                  description="Treinos concluídos nos últimos 30 dias."
+                  subtitle={String(completedWorkouts)}
+                  description="Treinos concluídos por você."
                 />
                 <Card
                   status="lost"
                   title="Treinos perdidos"
-                  subtitle="10"
-                  description="Treinos não realizados nos últimos 30 dias."
+                  subtitle={String(missedWorkouts)}
+                  description="Treinos vencidos sem conclusão até o dia seguinte."
                 />
               </div>
+
+              <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-950">Próximos treinos</h2>
+                    <p className="text-sm text-slate-500">Clique em um treino para ver detalhes.</p>
+                  </div>
+                </div>
+
+                {nextWorkouts.length ? (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {nextWorkouts.map((workout) => (
+                      <button
+                        key={workout.id}
+                        type="button"
+                        onClick={() => openWorkoutDetails(workout)}
+                        className="rounded-lg border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-indigo-200 hover:bg-slate-50"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold capitalize text-slate-950">{workout.title}</p>
+                            <p className="mt-1 text-sm text-slate-500">
+                              {workout.scheduledDate
+                                ? new Intl.DateTimeFormat("pt-BR").format(new Date(workout.scheduledDate))
+                                : "Sem data definida"}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                            Pendente
+                          </span>
+                        </div>
+                        <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-500">
+                          {workout.description || "Sem descrição cadastrada."}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center">
+                    <h3 className="text-sm font-semibold text-slate-950">Nenhum treino pendente</h3>
+                    <p className="mt-1 text-sm text-slate-500">Quando seu personal agendar um treino, ele aparecerá aqui.</p>
+                  </div>
+                )}
+              </section>
 
               <section>
                 <div className="mb-3 flex items-center justify-between">
                   <div>
                     <h2 className="text-lg font-semibold text-slate-950">Agenda</h2>
-                    <p className="text-sm text-slate-500">Visualize seus dias de treino.</p>
+                    <p className="text-sm text-slate-500">Dias coloridos possuem treino agendado.</p>
                   </div>
                 </div>
-                <CalendarComponent />
+                <CalendarComponent workouts={workouts} onWorkoutSelect={openWorkoutDetails} />
               </section>
             </div>
           </section>
+
+          {selectedWorkout && (
+            <Overview
+              fetchWorkouts={fetchWorkouts}
+              workout={selectedWorkout}
+              open={openWorkout}
+              setOpen={setOpenWorkout}
+              allowManage={false}
+              allowComplete
+              onComplete={handleCompleteWorkout}
+            />
+          )}
         </main>
       )}
     </div>

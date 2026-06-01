@@ -23,6 +23,7 @@ type ModalProps = {
 type FormErrors = {
   title?: string;
   selectedAluno?: string;
+  scheduledDate?: string;
   exercises?: string;
 };
 
@@ -33,9 +34,15 @@ const errorClass = "mt-1 text-sm text-red-600";
 
 const emptyExercise = { name: "", reps: "" };
 
+const toDateInputValue = (date?: string | null) => {
+  if (!date) return "";
+  return date.slice(0, 10);
+};
+
 const WorkoutModal = ({ fetchWorkouts, toggleModal, isEdit = false, workout, setOpen, personalId }: ModalProps) => {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [scheduledDate, setScheduledDate] = useState("");
   const [exercises, setExercises] = useState<Exercise[]>([emptyExercise]);
   const [alunos, setAlunos] = useState<{ name: string; id: number | null }[]>([]);
   const [selectedAluno, setSelectedAluno] = useState<number | null>(null);
@@ -68,6 +75,7 @@ const WorkoutModal = ({ fetchWorkouts, toggleModal, isEdit = false, workout, set
     if (workout) {
       setTitle(workout.title || "");
       setDescription(workout.description || "");
+      setScheduledDate(toDateInputValue(workout.scheduledDate));
       setExercises(workout.exercises?.length ? workout.exercises : [emptyExercise]);
       setSelectedAluno(workout.alunoId || workout.aluno?.id || null);
     }
@@ -90,6 +98,10 @@ const WorkoutModal = ({ fetchWorkouts, toggleModal, isEdit = false, workout, set
 
     if (!selectedAluno) {
       nextErrors.selectedAluno = "Selecione um aluno.";
+    }
+
+    if (!scheduledDate) {
+      nextErrors.scheduledDate = "Informe a data do treino.";
     }
 
     if (!validExercises.length || validExercises.length !== exercises.length) {
@@ -137,6 +149,7 @@ const WorkoutModal = ({ fetchWorkouts, toggleModal, isEdit = false, workout, set
       const data = {
         title: title.trim(),
         description: description.trim(),
+        scheduledDate,
         exercises: validExercises,
         personalId: loggedPersonalId,
         selectedAluno,
@@ -161,6 +174,7 @@ const WorkoutModal = ({ fetchWorkouts, toggleModal, isEdit = false, workout, set
 
     if (title.trim() !== workout.title) updatedFields.title = title.trim();
     if (description.trim() !== (workout.description || "")) updatedFields.description = description.trim();
+    if (scheduledDate !== toDateInputValue(workout.scheduledDate)) updatedFields.scheduledDate = scheduledDate;
     if (selectedAluno !== (workout.aluno?.id || workout.alunoId || null)) updatedFields.aluno = selectedAluno;
     if (JSON.stringify(validExercises) !== JSON.stringify(workout.exercises)) updatedFields.exercises = validExercises;
 
@@ -208,7 +222,7 @@ const WorkoutModal = ({ fetchWorkouts, toggleModal, isEdit = false, workout, set
           </div>
 
           <div className="flex-1 space-y-6 overflow-y-auto p-6">
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-[1fr_220px_220px]">
               <div className="space-y-2">
                 <label className={labelClass}>Título do treino</label>
                 <input
@@ -225,6 +239,17 @@ const WorkoutModal = ({ fetchWorkouts, toggleModal, isEdit = false, workout, set
                 <label className={labelClass}>Aluno</label>
                 <WorkoutDropdown selectedAluno={selectedAluno} onChange={handleAlunoChange} listAlunos={alunos} />
                 {errors.selectedAluno && <p className={errorClass}>{errors.selectedAluno}</p>}
+              </div>
+
+              <div className="space-y-2">
+                <label className={labelClass}>Data do treino</label>
+                <input
+                  type="date"
+                  className={fieldClass}
+                  value={scheduledDate}
+                  onChange={(event) => setScheduledDate(event.target.value)}
+                />
+                {errors.scheduledDate && <p className={errorClass}>{errors.scheduledDate}</p>}
               </div>
             </div>
 

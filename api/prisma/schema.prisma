@@ -38,17 +38,22 @@ model User {
 }
 
 model Treino {
-  id          Int      @id @default(autoincrement())
-  title       String // Título ou nome do treino
-  description String? // Descrição opcional do treino
-  exercises   Json // Lista de exercícios em formato JSON
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @default(now()) @updatedAt
-  personalId  Int // Referência ao personal que criou o treino
-  personal    User     @relation("PersonalTreinos", fields: [personalId], references: [id])
-  alunoId     Int? // Referência ao aluno associado ao treino
-  aluno       User?    @relation("AlunoTreinos", fields: [alunoId], references: [id])
+  id            Int       @id @default(autoincrement())
+  title         String // Título ou nome do treino
+  description   String? // Descrição opcional do treino
+  exercises     Json // Lista de exercícios em formato JSON
+  scheduledDate DateTime?
+  status        String    @default("pending")
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+  personalId    Int // Referência ao personal que criou o treino
+  personal      User      @relation("PersonalTreinos", fields: [personalId], references: [id])
+  alunoId       Int? // Referência ao aluno associado ao treino
+  aluno         User?     @relation("AlunoTreinos", fields: [alunoId], references: [id])
 
+  @@index([alunoId, scheduledDate])
+  @@index([personalId, scheduledDate])
   @@map("treinos")
 }
 
@@ -60,7 +65,7 @@ model Contrato {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @default(now()) @updatedAt
   aluno      User     @relation("AlunoContratos", fields: [alunoId], references: [id])
-  personal   User    @relation("PersonalContratos", fields: [personalId], references: [id])
+  personal   User     @relation("PersonalContratos", fields: [personalId], references: [id])
 
   @@index([alunoId, status])
   @@index([personalId, status])
