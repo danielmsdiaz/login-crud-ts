@@ -70,19 +70,27 @@ const Personals = () => {
         return;
       }
 
-      setPersonals(
-        data.map((personal) => ({
+      const trainers = await Promise.all(
+        data.map(async (personal) => {
+          const rating = await apiService
+            .getPersonalRating(personal.id)
+            .catch(() => ({ average: 0 }));
+
+          return {
           id: personal.id,
           name: personal.name,
           email: personal.email,
           role: personal.cargo || "Personal trainer",
           imageUrl: personal.photoUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80",
           specializations: personal.especial || [],
-          reviews: 4.9,
+          reviews: Number(rating.average || 0),
           location: [personal.cidade, personal.estado].filter(Boolean).join(", ") || "Local não informado",
           price: personal.preco ? String(personal.preco) : "",
-        }))
+          };
+        })
       );
+
+      setPersonals(trainers);
     } catch (error) {
       console.error("Erro ao buscar personais:", error);
       setPersonals([]);

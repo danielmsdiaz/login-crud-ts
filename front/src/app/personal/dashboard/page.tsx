@@ -8,6 +8,7 @@ import Overview from "@/components/WorkoutOverview";
 import PreviewRating from "@/components/PreviewRating";
 import { getUserId } from "@/helpers/jwtUtils";
 import workoutService from "@/services/personalServices";
+import userService from "@/services/userServices";
 import WorkoutType from "@/types/Workout";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -26,6 +27,7 @@ export default function Dashboard() {
   const [workouts, setWorkouts] = useState<WorkoutType[]>([]);
   const [selectedWorkout, setSelectedWorkout] = useState<WorkoutType>();
   const [openWorkout, setOpenWorkout] = useState(false);
+  const [rating, setRating] = useState({ average: 0, total: 0 });
 
   const fetchWorkouts = async () => {
     try {
@@ -42,8 +44,26 @@ export default function Dashboard() {
     }
   };
 
+  const fetchRating = async () => {
+    try {
+      if (!personalId) {
+        setRating({ average: 0, total: 0 });
+        return;
+      }
+
+      const data = await userService.getPersonalRating(personalId);
+      setRating({
+        average: Number(data.average || 0),
+        total: Number(data.total || 0),
+      });
+    } catch (error) {
+      console.error("Erro ao buscar avaliação:", error);
+    }
+  };
+
   useEffect(() => {
     fetchWorkouts();
+    fetchRating();
   }, [personalId]);
 
   const completedWorkouts = useMemo(() => (
@@ -99,9 +119,14 @@ export default function Dashboard() {
             <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
               <p className="text-sm font-medium text-slate-500">Minha avaliação</p>
               <div className="mt-3 flex items-center gap-3">
-                <span className="text-3xl font-bold tracking-tight text-slate-950">4.8</span>
-                <PreviewRating />
+                <span className="text-3xl font-bold tracking-tight text-slate-950">
+                  {rating.total ? rating.average.toFixed(1) : "0.0"}
+                </span>
+                <PreviewRating value={rating.average} />
               </div>
+              <p className="mt-2 text-sm text-slate-500">
+                {rating.total ? `${rating.total} avaliações recebidas` : "Nenhuma avaliação recebida"}
+              </p>
             </div>
           </div>
 

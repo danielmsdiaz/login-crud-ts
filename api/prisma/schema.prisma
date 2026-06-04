@@ -8,17 +8,17 @@ datasource db {
 }
 
 model User {
-  id                  Int        @id @default(autoincrement())
+  id                  Int         @id @default(autoincrement())
   name                String
   username            String?
   lastName            String?
-  email               String     @unique
+  email               String      @unique
   password            String
-  status              Boolean    @default(false)
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @default(now()) @updatedAt
+  status              Boolean     @default(false)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @default(now()) @updatedAt
   type                Int
-  cpf                 String?    @unique
+  cpf                 String?     @unique
   cep                 String?
   logradouro          String?
   cidade              String?
@@ -29,10 +29,12 @@ model User {
   preco               Decimal?
   cargo               String?
   especial            String[]
-  contratosAsAluno    Contrato[] @relation("AlunoContratos") // Relacionamento como Aluno
-  contratosAsPersonal Contrato[] @relation("PersonalContratos") // Relacionamento como Personal
-  treinosCriados      Treino[]   @relation("PersonalTreinos") // Relacionamento com Treino criado pelo personal
-  treinosAluno        Treino[]   @relation("AlunoTreinos") // Relacionamento com Treino associado ao aluno
+  contratosAsAluno    Contrato[]  @relation("AlunoContratos") // Relacionamento como Aluno
+  contratosAsPersonal Contrato[]  @relation("PersonalContratos") // Relacionamento como Personal
+  treinosCriados      Treino[]    @relation("PersonalTreinos") // Relacionamento com Treino criado pelo personal
+  treinosAluno        Treino[]    @relation("AlunoTreinos") // Relacionamento com Treino associado ao aluno
+  avaliacoesFeitas    Avaliacao[] @relation("AlunoAvaliacoes")
+  avaliacoesRecebidas Avaliacao[] @relation("PersonalAvaliacoes")
 
   @@map("users")
 }
@@ -70,4 +72,19 @@ model Contrato {
   @@index([alunoId, status])
   @@index([personalId, status])
   @@map("contratos")
+}
+
+model Avaliacao {
+  id         Int      @id @default(autoincrement())
+  alunoId    Int
+  personalId Int
+  rating     Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+  aluno      User     @relation("AlunoAvaliacoes", fields: [alunoId], references: [id])
+  personal   User     @relation("PersonalAvaliacoes", fields: [personalId], references: [id])
+
+  @@unique([alunoId, personalId])
+  @@index([personalId])
+  @@map("avaliacoes")
 }

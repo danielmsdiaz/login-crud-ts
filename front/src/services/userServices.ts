@@ -44,6 +44,27 @@ const apiService = {
       }
     },
 
+    getPersonalRating: async (personalId: number, alunoId?: number) => {
+      try {
+        const query = alunoId ? `?alunoId=${alunoId}` : "";
+        const response = await api.get(`personals/${personalId}/rating${query}`);
+        return response.data;
+      } catch (error) {
+        console.error('Erro ao fazer requisição GET:', error);
+        throw error;
+      }
+    },
+
+    ratePersonal: async (personalId: number, data: { alunoId: number; rating: number }) => {
+      try {
+        const response = await api.post(`personals/${personalId}/rating`, data);
+        return response.data;
+      } catch (error) {
+        console.error('Erro ao fazer requisição POST:', error);
+        throw error;
+      }
+    },
+
     updateProfile: async (endpoint: string, id: number, type: number, data: PersonalProfileForm | GymMemberProfileForm) => {
       try {
         const response = await api.put(`${endpoint}/${type}/${id}`, data);

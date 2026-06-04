@@ -1,9 +1,16 @@
 import { Request, Response } from "express";
 import { Prisma, Prisma as PrismaClient } from "@prisma/client";
+import { prisma } from "../libs/prisma";
 import { userFunctions } from "../services/user";
 import { number, z } from "zod"
 import bycript from "bcrypt"
 
+const ratingInputSchema = z.object({
+    alunoId: z.coerce.number().int().positive(),
+    rating: z.coerce.number().int().min(1).max(5),
+});
+
+const personalIdSchema = z.coerce.number().int().positive();
 
 export const register = async (req: Request, res: Response) => {
     let data: PrismaClient.UserCreateInput = { name: req.body.name, email: req.body.email, password: req.body.password, type: req.body.userType };
@@ -179,3 +186,92 @@ export const getLoggedUser = async (req: Request, res: Response) => {
         }
     }
 }
+
+export const getPersonalRating = async (req: Request, res: Response) => {
+    try {
+        const personalId = personalIdSchema.parse(req.params.personalId);
+        const alunoId = req.query.alunoId ? personalIdSchema.parse(req.query.alunoId) : null;
+
+        const [summary] = await prisma.$queryRaw<any[]>`
+            SELECT
+                COALESCE(ROUND(AVG("rating")::numeric, 1), 0) AS "average",
+                COUNT(*)::int AS "total"
+            FROM "avaliacoes"
+            WHERE "personalId" = ${personalId}
+        `;
+
+        let myRating = null;
+
+        if (alunoId) {
+            const [review] = await prisma.$queryRaw<any[]>`
+                SELECT "rating"
+                FROM "avaliacoes"
+                WHERE "personalId" = ${personalId}
+                AND "alunoId" = ${alunoId}
+                LIMIT 1
+            `;
+
+            myRating = review?.rating ?? null;
+        }
+
+        return res.json({
+            average: Number(summary?.average || 0),
+            total: Number(summary?.total || 0),
+            myRating,
+        });
+    } catch (err: any) {
+        if (err instanceof z.ZodError) {
+            return res.status(400).json({ error: err.issues[0].message });
+        }
+
+        return res.status(400).json({ error: err.message });
+    }
+};
+
+export const ratePersonal = async (req: Request, res: Response) => {
+    try {
+        const personalId = personalIdSchema.parse(req.params.personalId);
+        const data = ratingInputSchema.parse(req.body);
+
+        const [contract] = await prisma.$queryRaw<any[]>`
+            SELECT "id"
+            FROM "contratos"
+            WHERE "personalId" = ${personalId}
+            AND "alunoId" = ${data.alunoId}
+            AND "status" = 'accepted'
+            LIMIT 1
+        `;
+
+        if (!contract) {
+            return res.status(403).json({ error: "Apenas alunos com contrato ativo podem avaliar este personal" });
+        }
+
+        const [review] = await prisma.$queryRaw<any[]>`
+            INSERT INTO "avaliacoes" ("alunoId", "personalId", "rating", "updatedAt")
+            VALUES (${data.alunoId}, ${personalId}, ${data.rating}, NOW())
+            ON CONFLICT ("alunoId", "personalId")
+            DO UPDATE SET "rating" = EXCLUDED."rating", "updatedAt" = NOW()
+            RETURNING *
+        `;
+
+        const [summary] = await prisma.$queryRaw<any[]>`
+            SELECT
+                COALESCE(ROUND(AVG("rating")::numeric, 1), 0) AS "average",
+                COUNT(*)::int AS "total"
+            FROM "avaliacoes"
+            WHERE "personalId" = ${personalId}
+        `;
+
+        return res.json({
+            review,
+            average: Number(summary?.average || 0),
+            total: Number(summary?.total || 0),
+        });
+    } catch (err: any) {
+        if (err instanceof z.ZodError) {
+            return res.status(400).json({ error: err.issues[0].message });
+        }
+
+        return res.status(400).json({ error: err.message });
+    }
+};
